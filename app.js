@@ -18,6 +18,13 @@ const fields = [
   "location",
   "mapLink",
   "projectNotes",
+  "verticalDatum",
+  "controlReference",
+  "measurementMethod",
+  "elevationUnits",
+  "reportRevision",
+  "preparedBy",
+  "reviewedBy",
 ];
 
 const holeFields = [
@@ -28,6 +35,9 @@ const holeFields = [
   "method",
   "description",
   "holeNotes",
+  "soilConditions",
+  "crossSectionFacing",
+  "excavationDepth",
 ];
 
 const state = {
@@ -88,6 +98,14 @@ function defaultProject() {
     location: "",
     mapLink: "",
     projectNotes: "",
+    verticalDatum: "",
+    controlReference: "",
+    measurementMethod: "",
+    elevationUnits: "ft",
+    reportRevision: "0",
+    preparedBy: "",
+    reviewedBy: "",
+
   };
 }
 
@@ -132,8 +150,8 @@ function updateCalculatedDepth(hole) {
 function updatePipeDepths(hole) {
   if (!hole || !Array.isArray(hole.pipes) || !hole.pipes.length) return;
   const groundElevation = hole.pipes[0].groundElevation || "";
-  const ground = numericValue(groundElevation);
   hole.pipes.forEach((pipe) => {
+    const ground = numericValue(pipe.groundElevation === "" ? groundElevation : pipe.groundElevation);
     const topPipe = numericValue(pipe.topPipeElevation);
     pipe.depthTop = ground === null || topPipe === null ? "" : formatDepth(ground - topPipe);
   });
@@ -186,6 +204,11 @@ function blankPipe(source = {}) {
     depthTop: source.depthTop || "",
     utilitySize: source.utilitySize || "",
     material: source.material || "",
+    owner: source.owner || "",
+    condition: source.condition || "",
+    outsideDiameter: source.outsideDiameter || "",
+    utilityType: source.utilityType || "",
+
     pipeColor: source.pipeColor || "Blue",
     pipeBearing: source.pipeBearing || "",
     pipeStartDistance: source.pipeStartDistance || source.pipeDistance || "",
@@ -640,6 +663,11 @@ function renderPipeEditor(hole) {
         </div>
       </div>
       <div class="form-grid pipe-form-grid">
+        <label>Utility type (optional override)<input data-pipe-field="utilityType" value="${escapeHtml(pipe.utilityType)}" placeholder="Use test hole utility type"></label>
+        <label>Owner / operator<input data-pipe-field="owner" value="${escapeHtml(pipe.owner)}" placeholder="Not verified"></label>
+        <label>Observed condition<input data-pipe-field="condition" value="${escapeHtml(pipe.condition)}" placeholder="Not observed"></label>
+        <label>Measured outside diameter<input data-pipe-field="outsideDiameter" value="${escapeHtml(pipe.outsideDiameter)}" placeholder="e.g. 6.90 in"></label>
+
         <label>Northing<input data-pipe-field="northing" value="${escapeHtml(pipe.northing)}" inputmode="decimal" placeholder="N"></label>
         <label>Easting<input data-pipe-field="easting" value="${escapeHtml(pipe.easting)}" inputmode="decimal" placeholder="E"></label>
         <label>Ground elevation<input data-pipe-field="groundElevation" value="${escapeHtml(pipe.groundElevation)}" inputmode="decimal" placeholder="${index === 0 ? "Depth baseline" : "Ground elev."}"></label>
@@ -704,7 +732,7 @@ function renderPhotos(hole) {
       (photo, index) => `
         <figure>
           <img src="${photo.src}" alt="${escapeHtml(photo.name || `Photo ${index + 1}`)}">
-          <figcaption>${escapeHtml(photo.name || `Photo ${index + 1}`)}</figcaption>
+          <figcaption><label>Photo ${index + 1} caption<input data-photo-caption="${index}" value="${escapeHtml(photo.caption || "")}" placeholder="Location, direction, or measurement"></label></figcaption>
         </figure>
       `,
     )
@@ -1676,6 +1704,15 @@ function bindEvents() {
     }
     const button = event.target.closest(".remove-pipe-btn");
     if (button) removePipe(button.dataset.pipeId);
+  });
+  $("photoGrid").addEventListener("input", (event) => {
+    const input = event.target.closest("[data-photo-caption]");
+    const hole = selectedHole();
+    if (!input || !hole) return;
+    const photo = hole.photos[Number(input.dataset.photoCaption)];
+    if (!photo) return;
+    photo.caption = input.value;
+    save(); renderReport();
   });
   $("clearPhotosBtn").addEventListener("click", clearPhotos);
   $("refreshReportBtn").addEventListener("click", renderReport);

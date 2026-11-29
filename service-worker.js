@@ -1,10 +1,14 @@
-const CACHE_NAME = "test-hole-collector-v131";
+const CACHE_NAME = "test-hole-collector-v132";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./pdf-fix.css",
   "./app.js",
+  "./report-layout.js?v=132",
+  "./report-layout.css?v=132",
+  "./app.js?v=132",
+  "./styles.css?v=132",
   "./aerial-fix.js",
   "./pdf-map-snapshot.js",
   "./manifest.json",

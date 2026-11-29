@@ -6,8 +6,9 @@
     <meta name="theme-color" content="#1f4f47">
     <title>Test Hole Collector</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="styles.css?v=131">
+    <link rel="stylesheet" href="styles.css?v=132">
     <link rel="stylesheet" href="pdf-fix.css">
+    <link rel="stylesheet" href="report-layout.css?v=132">
   </head>
   <body>
     <header class="topbar">
@@ -98,6 +99,15 @@
             Map link
             <input id="mapLink" autocomplete="off" placeholder="Google Maps, ArcGIS Online, county GIS, or project web map URL">
           </label>
+          <details class="wide"><summary>Report references and review</summary><div class="form-grid">
+<label>Vertical datum<input id="verticalDatum" placeholder="NAVD88, local datum, or unknown"></label>
+<label>Benchmark / control reference<input id="controlReference" placeholder="Control ID, elevation and source"></label>
+<label>Measurement method<input id="measurementMethod" placeholder="RTK, total station, level, or tape"></label>
+<label>Report revision<input id="reportRevision" placeholder="0"></label>
+<label>Prepared by<input id="preparedBy" placeholder="Field technician"></label>
+<label>Reviewed by<input id="reviewedBy" placeholder="Pending review"></label>
+<label>Elevation / depth units<select id="elevationUnits"><option value="ft">Feet (ft)</option><option value="m">Meters (m)</option></select></label>
+</div></details>
           <label class="wide">
             Notes
             <textarea id="projectNotes" rows="3" placeholder="General field notes"></textarea>
@@ -216,6 +226,9 @@
               </div>
               <div id="pipeList" class="pipe-list"></div>
             </div>
+<label>Soil / field conditions<input id="soilConditions" placeholder="Moist sand, groundwater, etc."></label>
+<label>Cross-section facing<input id="crossSectionFacing" placeholder="N, NW, etc. if known"></label>
+<label>Excavation depth reached<input id="excavationDepth" placeholder="For unsuccessful / limited exposure"></label>
             <label class="wide">
               Description
               <textarea id="description" rows="3" placeholder="Observed utility, offsets, condition, conflicts"></textarea>
@@ -264,7 +277,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-    <script src="app.js?v=131"></script>
+    <script src="app.js?v=132"></script>
+    <script src="report-layout.js?v=132"></script>
     <script src="aerial-fix.js"></script>
     <script src="pdf-map-snapshot.js"></script>
   </body>
