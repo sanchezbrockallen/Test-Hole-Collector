@@ -1,4 +1,4 @@
-const CACHE_NAME = "test-hole-collector-v130";
+const CACHE_NAME = "test-hole-collector-v131";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const APP_SHELL = [
   "./pdf-map-snapshot.js",
   "./manifest.json",
   "./icon.svg",
+  "./assets/safescan-logo.png",
 ];
 
 self.addEventListener("install", (event) => {

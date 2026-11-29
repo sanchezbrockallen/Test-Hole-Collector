@@ -1220,8 +1220,7 @@ function titleBlock(sheetTitle, projectTitle, sheetNumber, totalSheets) {
   return `
     <div class="title-block">
       <div class="tb-brand">
-        <b>DEGROVE</b>
-        <span>Surveyors Inc.</span>
+        <img class="report-brand-logo" src="assets/safescan-logo.png" alt="SafeScan Utility Locations" width="1527" height="1030">
       </div>
       <div class="tb-project">
         <b>${escapeHtml(projectTitle || "Test Hole Project")}</b>

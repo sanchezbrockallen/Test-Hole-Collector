@@ -802,9 +802,18 @@ textarea {
   border-right: 0;
 }
 
-.tb-brand b {
-  font-size: 16px;
-  letter-spacing: 0;
+.title-block > .tb-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.report-brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 0.72in;
+  object-fit: contain;
 }
 
 .tb-brand span,
