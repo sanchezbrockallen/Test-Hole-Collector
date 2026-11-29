@@ -19,8 +19,9 @@
 
   function syncPipeDepths(hole) {
     if (!hole || !Array.isArray(hole.pipes) || !hole.pipes.length) return;
-    const ground = numberValue(hole.pipes[0].groundElevation);
+    const groundElevation = hole.pipes[0].groundElevation;
     hole.pipes.forEach((pipe) => {
+      const ground = numberValue(pipe.groundElevation === "" ? groundElevation : pipe.groundElevation);
       const topPipe = numberValue(pipe.topPipeElevation);
       pipe.depthTop = ground === null || topPipe === null ? "" : formatDepth(ground - topPipe);
     });
@@ -64,8 +65,8 @@
   function aerialUrl(service, bbox, transparent, format) {
     const params = new URLSearchParams({
       bbox,
-      bboxSR: "4326",
-      imageSR: "4326",
+      bboxSR: "3857",
+      imageSR: "3857",
       size: "1000,750",
       dpi: "96",
       format: format || (transparent ? "png32" : "jpg"),
@@ -144,8 +145,7 @@
       return;
     }
 
-    const delta = 0.0018;
-    const bbox = [latLng.lng - delta, latLng.lat - delta, latLng.lng + delta, latLng.lat + delta].join(",");
+    const bbox = MapGeometry.projectedBbox(latLng.lat, latLng.lng);
     const imageryUrl = aerialUrl("World_Imagery", bbox, false, "jpg");
     const fallbackUrl = aerialUrl("World_Imagery", bbox, false, "png32");
 

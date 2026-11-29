@@ -1,5 +1,6 @@
 (function () {
   let preparedPdfFile = null;
+  let preparedPdfUrl = "";
 
   function byId(id) {
     return document.getElementById(id);
@@ -20,7 +21,7 @@
   }
 
   function setPdfButtonsLocal(disabled, text) {
-    ["pdfBtn", "sharePdfBtn", "sharePdfActionBtn", "printBtn"].forEach((id) => {
+    ["pdfBtn", "sharePdfBtn", "sharePdfActionBtn", "printBtn", "emailPdfBtn"].forEach((id) => {
       const button = byId(id);
       if (!button) return;
       if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
@@ -270,16 +271,15 @@
     if (!bounds.width || !bounds.height) return "";
     const hole = selectedMapHole();
     const zoom = (hole && hole.mapZoom) || (typeof state !== "undefined" && state.mapZoom) || 1;
-    const contentWidth = Math.ceil(mapCanvas.clientWidth * zoom);
-    const contentHeight = Math.ceil(mapCanvas.clientHeight * zoom);
-    const scrollLeft = mapCanvas.scrollLeft || 0;
-    const scrollTop = mapCanvas.scrollTop || 0;
-    const markerAnchor = hole && Number.isFinite(hole.mapX) && Number.isFinite(hole.mapY)
-      ? {
-        x: ((hole.mapX / 100) * contentWidth) - scrollLeft,
-        y: ((hole.mapY / 100) * contentHeight) - scrollTop,
-      }
-      : null;
+    const imageBounds = byId("mapImage").getBoundingClientRect();
+    const contentWidth = imageBounds.width;
+    const contentHeight = imageBounds.height;
+    const imageLeft = imageBounds.left - bounds.left;
+    const imageTop = imageBounds.top - bounds.top;
+    const scrollLeft = -imageLeft;
+    const scrollTop = -imageTop;
+    const marker = document.querySelector("#pinLayer .th-marker.selected") || document.querySelector("#pinLayer .th-marker");
+    const markerAnchor = markerAnchorInMap(marker, bounds);
     const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
     const scale = isIos ? 1.4 : 1.8;
     const canvas = document.createElement("canvas");
@@ -336,7 +336,7 @@
         clone.style.transform = "none";
         clone.style.transformOrigin = "0 0";
         clone.style.pointerEvents = "none";
-        if (clone.tagName === "IMG") clone.style.objectFit = "fill";
+        if (clone.tagName === "IMG") clone.style.objectFit = "contain";
         stage.appendChild(clone);
       });
 
@@ -413,6 +413,15 @@
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         const sheet = stage.firstElementChild;
+        await Promise.all(Array.from(sheet.querySelectorAll("img")).map(image => {
+          if (!image.getAttribute("src")) return Promise.resolve();
+          if (image.complete) return image.naturalWidth ? Promise.resolve() : Promise.reject(new Error("A report image could not load. Check the map or photos."));
+          return new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = () => reject(new Error("A report image could not load. Check the map or photos."));
+            setTimeout(() => { if (!image.complete) reject(new Error("A report image timed out. Check your connection.")); }, 15000);
+          });
+        }));
         const bounds = sheet.getBoundingClientRect();
         const canvas = await window.html2canvas(sheet, {
           backgroundColor: "#ffffff",
@@ -438,87 +447,71 @@
     }
   }
 
-  async function sharePreparedPdf() {
-    if (!preparedPdfFile) return false;
-
-    if (navigator.canShare && navigator.canShare({ files: [preparedPdfFile] }) && navigator.share) {
-      await navigator.share({
-        title: preparedPdfFile.name.replace(/\.pdf$/i, ""),
-        text: "Test hole report PDF",
-        files: [preparedPdfFile],
-      });
-      preparedPdfFile = null;
-      updateShareReadyState(false);
-      return true;
-    }
-
-    const url = URL.createObjectURL(preparedPdfFile);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = preparedPdfFile.name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    preparedPdfFile = null;
-    updateShareReadyState(false);
-    alert("Sharing files is not supported in this browser, so the PDF was downloaded instead.");
-    return true;
+  function exportDialog() {
+    let dialog = byId("pdfExportDialog");
+    if (dialog) return dialog;
+    dialog = document.createElement("dialog");
+    dialog.id = "pdfExportDialog";
+    dialog.className = "pdf-export-dialog";
+    dialog.setAttribute("aria-labelledby", "pdfExportTitle");
+    dialog.innerHTML = `<button type="button" class="pdf-export-close" aria-label="Close PDF export">Close</button>
+      <h2 id="pdfExportTitle">Export PDF</h2>
+      <p id="pdfExportStatus" role="status" aria-live="polite">Creating your PDF...</p>
+      <div class="pdf-export-actions" hidden>
+        <button type="button" id="nativeSharePdfBtn" class="primary">Share / Save to Files</button>
+        <a id="downloadPreparedPdf" download>Download PDF</a>
+        <a id="openPreparedPdf" target="_blank" rel="noopener">Open PDF</a>
+      </div>`;
+    document.body.appendChild(dialog);
+    dialog.querySelector(".pdf-export-close").addEventListener("click", () => dialog.close());
+    byId("nativeSharePdfBtn").addEventListener("click", async () => {
+      // This click is separate from rendering so iPhone file sharing retains user activation.
+      if (!preparedPdfFile) return;
+      const status = byId("pdfExportStatus");
+      try {
+        await navigator.share({ title: preparedPdfFile.name, files: [preparedPdfFile] });
+        status.textContent = "PDF ready. You can share or download it again.";
+      } catch (error) {
+        status.textContent = error.name === "AbortError"
+          ? "PDF ready. Choose Share / Save to Files or Download PDF."
+          : "Sharing is unavailable here. Choose Download PDF or Open PDF instead.";
+      }
+    });
+    return dialog;
   }
 
-  async function sharePdfWithMapSnapshot() {
-    if (preparedPdfFile) {
-      try {
-        await sharePreparedPdf();
-      } catch (error) {
-        if (error.name !== "AbortError") {
-          alert("The browser blocked sharing. Tap Share PDF again and choose your app from the share sheet.");
-        }
-      }
-      return;
-    }
-
+  async function showPdfExport(downloadImmediately = false, email = false) {
+    const dialog = exportDialog();
+    if (!dialog.open) dialog.showModal();
+    const status = byId("pdfExportStatus");
+    const actions = dialog.querySelector(".pdf-export-actions");
+    actions.hidden = true;
+    preparedPdfFile = null;
+    const oldUrl = preparedPdfUrl;
+    preparedPdfUrl = "";
+    if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 60000);
+    status.textContent = "Creating your PDF...";
     setPdfButtonsLocal(true, "Creating PDF...");
     try {
       const filename = pdfFileNameLocal();
       const blob = await createPdfBlob((page, total) => {
-        setPdfButtonsLocal(true, `PDF page ${page}/${total}...`);
+        status.textContent = `Creating page ${page} of ${total}...`;
       });
       preparedPdfFile = new File([blob], filename, { type: "application/pdf" });
-      updateShareReadyState(true);
-      alert("PDF is ready. Tap Share PDF again to open the share sheet.");
+      preparedPdfUrl = URL.createObjectURL(blob);
+      const download = byId("downloadPreparedPdf");
+      download.href = preparedPdfUrl;
+      download.download = filename;
+      byId("openPreparedPdf").href = preparedPdfUrl;
+      const canShare = Boolean(navigator.share && navigator.canShare && navigator.canShare({ files: [preparedPdfFile] }));
+      byId("nativeSharePdfBtn").hidden = !canShare;
+      status.textContent = email && canShare
+        ? `${filename} is ready. Tap Share / Save to Files and choose your email app.`
+        : `${filename} is ready. Download it${canShare ? ", or choose Share / Save to Files" : ""}.`;
+      actions.hidden = false;
+      if (downloadImmediately) download.click();
     } catch (error) {
-      alert(`PDF sharing failed: ${error.message}`);
-    } finally {
-      setPdfButtonsLocal(false);
-      if (preparedPdfFile) updateShareReadyState(true);
-    }
-  }
-
-  async function savePdfWithMapSnapshot(pdfWindow) {
-    setPdfButtonsLocal(true, "Creating PDF...");
-
-    try {
-      const filename = pdfFileNameLocal();
-      const blob = await createPdfBlob((page, total) => {
-        setPdfButtonsLocal(true, `PDF page ${page}/${total}...`);
-      });
-      const url = URL.createObjectURL(blob);
-
-      if (pdfWindow) {
-        pdfWindow.location.href = url;
-      } else {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) {
-      if (pdfWindow) pdfWindow.close();
-      alert(`PDF creation failed: ${error.message}`);
+      status.textContent = `PDF could not be created: ${error.message}`;
     } finally {
       setPdfButtonsLocal(false);
     }
@@ -543,7 +536,7 @@
     document.documentElement.dataset.pdfMapSnapshotBound = "true";
 
     document.addEventListener("click", (event) => {
-      const button = event.target.closest("#sharePdfBtn, #sharePdfActionBtn, #pdfBtn, #printBtn");
+      const button = event.target.closest("#sharePdfBtn, #sharePdfActionBtn, #pdfBtn, #printBtn, #emailPdfBtn");
       if (!button) return;
 
       event.preventDefault();
@@ -554,17 +547,7 @@
         return;
       }
 
-      if (button.id === "pdfBtn") {
-        const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        const pdfWindow = isIos ? window.open("", "_blank") : null;
-        if (pdfWindow) {
-          pdfWindow.document.write("<p style='font-family:sans-serif;padding:24px'>Creating PDF...</p>");
-        }
-        savePdfWithMapSnapshot(pdfWindow);
-        return;
-      }
-
-      sharePdfWithMapSnapshot();
+      showPdfExport(button.id === "pdfBtn", button.id === "emailPdfBtn");
     }, true);
   }
 

@@ -1036,6 +1036,7 @@ function renderReport() {
   const report = buildReport();
   $("reportPreview").innerHTML = report;
   $("printReport").innerHTML = report;
+  if (typeof layoutReportMaps === "function") layoutReportMaps();
 }
 
 function buildReport() {

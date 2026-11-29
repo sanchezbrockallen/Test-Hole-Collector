@@ -58,3 +58,17 @@ details>summary { padding:12px 0;cursor:pointer;font-weight:600; }
  .print-report>.safe-sheet { width:8.5in!important;height:11in!important;min-height:11in!important;max-height:11in!important;padding:.38in!important; }
  .safe-sheet { print-color-adjust:exact;-webkit-print-color-adjust:exact; }
 }
+
+/* Preserve imagery proportions; marker layers share the same image rectangle. */
+.map-canvas img,.map-canvas .pin-layer {object-fit:contain!important;}
+.safe-sheet .report-map-layer img {object-fit:contain!important;}
+.pdf-export-dialog {width:min(92vw,440px);border:1px solid #d0d7de;border-radius:14px;padding:24px;color:#222c38;box-shadow:0 16px 60px #0004;}
+.pdf-export-dialog::backdrop {background:#13212d99;}
+.pdf-export-dialog h2 {margin:0 0 10px;}
+.pdf-export-dialog p {font-size:15px;overflow-wrap:anywhere;}
+.pdf-export-actions {display:grid;gap:12px;margin-top:18px;}
+.pdf-export-actions a {display:block;text-align:center;background:#edf1f4;color:#222c38;padding:12px;border-radius:6px;text-decoration:none;font-weight:600;}
+.pdf-export-dialog button {min-height:46px;font-size:16px;}
+.pdf-export-close {float:right;min-height:32px!important;}
+@media print {.pdf-export-dialog{display:none!important;}}
+.pdf-export-actions[hidden],.pdf-export-actions [hidden] {display:none!important;}

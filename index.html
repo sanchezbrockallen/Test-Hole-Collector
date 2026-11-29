@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#1f4f47">
     <title>Test Hole Collector</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="styles.css?v=132">
+    <link rel="stylesheet" href="styles.css?v=133">
     <link rel="stylesheet" href="pdf-fix.css">
-    <link rel="stylesheet" href="report-layout.css?v=132">
+    <link rel="stylesheet" href="report-layout.css?v=133">
   </head>
   <body>
     <header class="topbar">
@@ -18,8 +18,8 @@
       </div>
       <div class="topbar-actions">
         <button id="addHoleBtn" class="primary" type="button">Add TH</button>
-        <button id="sharePdfBtn" class="primary" type="button">Share PDF</button>
-        <button id="pdfBtn" type="button">Save PDF</button>
+        <button id="sharePdfBtn" class="primary" type="button">Export PDF</button>
+        <button id="pdfBtn" type="button">Download PDF</button>
         <button id="printBtn" type="button">Print</button>
       </div>
     </header>
@@ -260,7 +260,7 @@
           <button id="csvBtn" type="button">CSV</button>
           <button id="geoJsonBtn" type="button">GeoJSON</button>
           <button id="openProjectMapBtn" type="button">Open Map</button>
-          <button id="sharePdfActionBtn" type="button">Share PDF</button>
+          <button id="sharePdfActionBtn" type="button">Export PDF</button>
           <button id="emailPdfBtn" type="button">Email PDF</button>
           <button id="exportProjectBtn" type="button">Export Project</button>
           <button id="jsonBtn" type="button">Backup</button>
@@ -277,9 +277,11 @@
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-    <script src="app.js?v=132"></script>
-    <script src="report-layout.js?v=132"></script>
-    <script src="aerial-fix.js"></script>
-    <script src="pdf-map-snapshot.js"></script>
+    <script src="map-geometry.js?v=133"></script>
+    <script src="app.js?v=133"></script>
+    <script src="report-layout.js?v=133"></script>
+    <script src="map-view.js?v=133"></script>
+    <script src="aerial-fix.js?v=133"></script>
+    <script src="pdf-map-snapshot.js?v=133"></script>
   </body>
 </html>
