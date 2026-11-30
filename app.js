@@ -105,6 +105,7 @@ function defaultProject() {
     reportRevision: "0",
     preparedBy: "",
     reviewedBy: "",
+    locateReport: { contact: "", service: "", requested: "", performed: "", findings: "", limitations: "", photos: [] },
 
   };
 }
@@ -280,6 +281,9 @@ function blankProjectState() {
 function normalizeProjectData(data) {
   const normalized = data || blankProjectState();
   normalized.project = { ...defaultProject(), ...(normalized.project || {}) };
+  normalized.project.locateReport = { ...defaultProject().locateReport, ...(normalized.project.locateReport || {}) };
+  normalized.project.locateReport.photos = Array.isArray(normalized.project.locateReport.photos)
+    ? normalized.project.locateReport.photos.filter(photo => photo && typeof photo.src === "string") : [];
   normalized.mapImage = normalized.mapImage || "";
   normalized.mapZoom = normalized.mapZoom || 1;
   normalized.holes = Array.isArray(normalized.holes) ? normalized.holes : [];
@@ -477,6 +481,7 @@ function render() {
   renderMapImage();
   renderHoleList();
   renderHoleForm();
+  if (typeof renderProjectReportForm === "function") renderProjectReportForm();
   renderPins();
   renderReport();
 }
@@ -960,6 +965,8 @@ async function photoToStorageDataUrl(file) {
     canvas.height = height;
     const context = canvas.getContext("2d");
     if (!context) return dataUrl;
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", 0.78);
   } catch (error) {

@@ -1,0 +1,22 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx=vm.createContext({console,crypto:{randomUUID:()=>`test-${Math.random()}`},window:{addEventListener(){}},navigator:{},document:{readyState:'loading',addEventListener(){}},setTimeout,clearTimeout,assert});
+vm.runInContext(fs.readFileSync('app.js','utf8').replace('\ninitializeApp();',''),ctx);
+vm.runInContext(fs.readFileSync('report-layout.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('project-report.js','utf8'),ctx);
+vm.runInContext(`
+applyProjectData({project:{projectName:'Existing project'},holes:[blankHole(1)]});
+assert.equal(projectLocateData().requested,'');assert.equal(projectLocateData().photos.length,0);
+assert.match(buildReport(),/TEST HOLE REPORT/);
+activeReportPage='project-report';
+state.project.client='Client A';state.project.location='Site A';state.project.locateReport={contact:'Site contact',service:'EM and GPR',requested:'Locate the proposed fence line.',performed:'Scanned and marked the requested area.',findings:'Water line observed and marked.',limitations:'Gate access restricted.',photos:[]};
+let result=buildReport();assert.match(result,/PROJECT REPORT/);assert.match(result,/WHAT WAS ASKED FOR/);assert.match(result,/WHAT WE DID/);assert.match(result,/WHAT WE FOUND/);assert.match(result,/Water line observed/);assert.doesNotMatch(result,/TEST HOLE REPORT|TH-1|Top of utility/);
+assert.equal((result.match(/class="sheet safe-sheet/g)||[]).length,1);
+applyProjectData(JSON.parse(JSON.stringify(state)));assert.equal(projectLocateData().contact,'Site contact');assert.equal(projectLocateData().findings,'Water line observed and marked.');
+projectLocateData().photos=Array.from({length:5},(_,i)=>({src:'data:image/png;base64,AA==',caption:'Caption '+(i+1)}));
+result=buildReport();assert.match(result,/Caption 5/);assert.match(result,/PROJECT PHOTO 5/);assert.match(result,/SHEET 3 OF 3/);
+projectLocateData().findings='Long findings '.repeat(700);result=buildReport();assert.match(result,/WHAT WE FOUND - CONTINUED/);assert.ok((result.match(/class="sheet safe-sheet/g)||[]).length>3);
+projectLocateData().requested='<script>bad()</script>';assert.doesNotMatch(buildReport(),/<script>bad/);assert.match(buildReport(),/&lt;script&gt;/);
+activeReportPage='test-holes';assert.match(buildReport(),/TEST HOLE REPORT/);assert.equal(projectLocateData().photos.length,5);
+applyProjectData({project:{projectName:'Different project'},holes:[blankHole(1)]});assert.equal(projectLocateData().photos.length,0);assert.equal(projectLocateData().contact,'');
+`,ctx);
+console.log('Passed: separate report types, legacy-project migration, locate-field persistence, photo pagination, long narratives, project isolation, and escaping.');

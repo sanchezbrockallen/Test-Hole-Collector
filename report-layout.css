@@ -72,3 +72,25 @@ details>summary { padding:12px 0;cursor:pointer;font-weight:600; }
 .pdf-export-close {float:right;min-height:32px!important;}
 @media print {.pdf-export-dialog{display:none!important;}}
 .pdf-export-actions[hidden],.pdf-export-actions [hidden] {display:none!important;}
+/* Quick locate report page. */
+.report-nav {display:flex;gap:10px;padding:12px 14px 0;flex-wrap:wrap;}
+.report-nav a {padding:12px 18px;border:1px solid #ccd5d1;border-radius:8px;background:white;text-decoration:none;color:#222c38;font-size:16px;font-weight:600;}
+.report-nav a[aria-current="page"] {background:#1f4f47;color:white;border-color:#1f4f47;}
+.project-report-only {display:none;}
+.page-project-report .project-report-only {display:block;}
+.page-project-report .map-panel,.page-project-report .holes-panel,.page-project-report .entry-panel,.page-project-report .test-hole-only,.page-project-report #addHoleBtn,.page-project-report #csvBtn,.page-project-report #geoJsonBtn,.page-project-report #openProjectMapBtn {display:none!important;}
+.page-project-report .locate-form-panel {grid-column:2;grid-row:1 / span 2;}
+.page-project-report .locate-photos-panel {grid-column:1;grid-row:2;}
+.page-project-report .export-panel {grid-column:1 / -1;}
+.locate-form-panel textarea {min-height:100px;resize:vertical;}
+.locate-narrative {display:flex;flex-direction:column;gap:18px;}
+.locate-narrative-text {font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}
+.locate-report-contact .safe-facts th {width:22%;}
+.locate-report-contact .safe-facts td {width:28%;}
+#locatePhotoGrid button {margin-top:8px;}
+@media(max-width:1000px){
+ .page-project-report .locate-form-panel,.page-project-report .locate-photos-panel,.page-project-report .export-panel {grid-column:1;grid-row:auto;}
+}
+@media print {.report-nav{display:none!important;}}
+
+#locatePhotoGrid > .hint {grid-column:1/-1;}

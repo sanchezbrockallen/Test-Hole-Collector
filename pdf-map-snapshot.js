@@ -17,7 +17,7 @@
   function pdfFileNameLocal() {
     const project = typeof state !== "undefined" && state.project ? state.project : {};
     const raw = project.projectFileName || project.projectNumber || project.projectName || "test-hole-project";
-    return `${safeFilePartLocal(raw)}.pdf`;
+    return `${safeFilePartLocal(raw)}${typeof activeReportPage !== "undefined" && activeReportPage === "project-report" ? "-project-report" : ""}.pdf`;
   }
 
   function setPdfButtonsLocal(disabled, text) {
@@ -378,6 +378,7 @@
   async function renderReportWithVisibleMap() {
     if (typeof renderReport === "function") renderReport();
     await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (typeof activeReportPage !== "undefined" && activeReportPage === "project-report") return;
     const snapshot = await captureVisibleMap();
     if (typeof renderReport === "function") renderReport();
     applyMapSnapshot(snapshot);

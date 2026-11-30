@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1f4f47">
-    <title>Test Hole Collector</title>
+    <title>SafeScan Field Reports</title>
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="styles.css?v=133">
+    <link rel="stylesheet" href="styles.css?v=134">
     <link rel="stylesheet" href="pdf-fix.css">
-    <link rel="stylesheet" href="report-layout.css?v=133">
+    <link rel="stylesheet" href="report-layout.css?v=134">
   </head>
   <body>
     <header class="topbar">
@@ -24,6 +24,10 @@
       </div>
     </header>
 
+    <nav class="report-nav" aria-label="Report type">
+      <a id="testHolePageLink" href="#test-holes" aria-current="page">Test Holes</a>
+      <a id="projectReportPageLink" href="#project-report">Project Report</a>
+    </nav>
     <main class="app-shell">
       <section class="panel project-panel" aria-labelledby="projectTitle">
         <div class="panel-head">
@@ -69,7 +73,7 @@
             Weather
             <input id="weather" autocomplete="off" placeholder="Clear, wet, etc.">
           </label>
-          <label>
+          <label class="test-hole-only">
             Coordinate system
             <select id="coordinateSystem">
               <option value="4326">Lat/Long WGS84 (EPSG:4326)</option>
@@ -80,11 +84,11 @@
               <option value="custom">Custom WKID</option>
             </select>
           </label>
-          <label>
+          <label class="test-hole-only">
             Custom WKID
             <input id="customCoordinateSystem" inputmode="numeric" placeholder="e.g. 2236">
           </label>
-          <label>
+          <label class="test-hole-only">
             Aerial style
             <select id="mapStyle">
               <option value="imagery">Imagery only</option>
@@ -95,7 +99,7 @@
             Location
             <input id="location" autocomplete="off" placeholder="Street, subdivision, parcel, or station range">
           </label>
-          <label class="wide">
+          <label class="wide test-hole-only">
             Map link
             <input id="mapLink" autocomplete="off" placeholder="Google Maps, ArcGIS Online, county GIS, or project web map URL">
           </label>
@@ -251,6 +255,26 @@
         </form>
       </section>
 
+      <section class="panel locate-form-panel project-report-only" aria-labelledby="locateReportTitle">
+        <div class="panel-head"><div><h2 id="locateReportTitle">Quick project report</h2><p class="hint">Use the project details for the who and where, then tell the story of the locate.</p></div></div>
+        <form id="locateReportForm" onsubmit="return false">
+          <div class="form-grid">
+            <label>Requested by / site contact<input data-locate-field="contact" id="locateContact" placeholder="Name, company and contact details"></label>
+            <label>Service / methods used<input data-locate-field="service" id="locateService" placeholder="EM locating, GPR, utility mapping, etc."></label>
+            <label class="wide">What was asked for<textarea data-locate-field="requested" id="locateRequested" rows="4" placeholder="Describe the requested work and the area to be investigated."></textarea></label>
+            <label class="wide">What we did<textarea data-locate-field="performed" id="locatePerformed" rows="4" placeholder="Describe the work completed, equipment or methods, and limits of the area covered."></textarea></label>
+            <label class="wide">What we found<textarea data-locate-field="findings" id="locateFindings" rows="4" placeholder="Describe the utilities, markings, observations and other findings."></textarea></label>
+            <label class="wide">Limitations / follow-up (optional)<textarea data-locate-field="limitations" id="locateLimitations" rows="3" placeholder="Access restrictions, inconclusive areas, requested follow-up or other limitations."></textarea></label>
+          </div>
+        </form>
+      </section>
+      <section class="panel locate-photos-panel project-report-only" aria-labelledby="locatePhotosTitle">
+        <div class="panel-head"><div><h2 id="locatePhotosTitle">Project photos</h2><p class="hint">Add site, locating, markings and completion photos. Captions appear in the PDF.</p></div>
+          <label class="file-button">Add photos<input id="locatePhotosInput" type="file" accept="image/*" multiple></label>
+        </div>
+        <p id="locatePhotoStatus" class="hint" role="status" aria-live="polite"></p>
+        <div id="locatePhotoGrid" class="photo-grid"></div>
+      </section>
       <section class="panel export-panel" aria-labelledby="exportTitle">
         <div class="panel-head">
           <h2 id="exportTitle">Deliverable</h2>
@@ -277,11 +301,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
-    <script src="map-geometry.js?v=133"></script>
-    <script src="app.js?v=133"></script>
-    <script src="report-layout.js?v=133"></script>
-    <script src="map-view.js?v=133"></script>
-    <script src="aerial-fix.js?v=133"></script>
-    <script src="pdf-map-snapshot.js?v=133"></script>
+    <script src="map-geometry.js?v=134"></script>
+    <script src="app.js?v=134"></script>
+    <script src="report-layout.js?v=134"></script>
+    <script src="project-report.js?v=134"></script>
+    <script src="map-view.js?v=134"></script>
+    <script src="aerial-fix.js?v=134"></script>
+    <script src="pdf-map-snapshot.js?v=134"></script>
   </body>
 </html>
