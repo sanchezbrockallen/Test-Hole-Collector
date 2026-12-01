@@ -30,6 +30,7 @@ function renderProjectReportForm() {
   if (!form) return;
   form.querySelectorAll('[data-locate-field]').forEach(input => { input.value = data[input.dataset.locateField] || ''; });
   renderLocatePhotos();
+  if (typeof renderProjectSiteMap === "function") renderProjectSiteMap();
 }
 function renderLocatePhotos() {
   const grid = $('locatePhotoGrid');
@@ -103,7 +104,7 @@ function locateNarrativePages(data) {
     const lines = locateWrappedLines(value);
     let offset = 0;
     while (offset < lines.length) {
-      let budget = pages.length===1 ? 28 : 40;
+      let budget = pages.length===1 ? (typeof currentProjectSiteMap === 'function' && currentProjectSiteMap() ? 22 : 28) : 40;
       if (budget-used < 5) { pages.push([]); used=0; budget=40; }
       const count = Math.min(lines.length-offset, Math.min(12,budget-used-3));
       pages[pages.length-1].push({title:`${title}${offset?' - CONTINUED':''}`,text:lines.slice(offset,offset+count).join('\n')});
@@ -123,6 +124,7 @@ function buildProjectLocateReport() {
     ${index===0 ? `<div class="locate-report-contact">${reportFacts([[["Requested by / contact",data.contact],["Service / methods",data.service]]])}</div>` : ''}
     <div class="locate-narrative">${blocks.map(block=>reportSection(escapeHtml(block.title),`<div class="locate-narrative-text">${escapeHtml(block.text)}</div>`)).join('')}</div>
     ${index===0 ? `<div class="safe-review"><span>Prepared by: <b>${reportValue(p.preparedBy || p.crew)}</b></span><span>Reviewed by: <b>${reportValue(p.reviewedBy,'Pending review')}</b></span></div>` : ''}
+    ${index===0 && typeof projectSiteMapSection === "function" ? projectSiteMapSection() : ""}
     ${locateReportFooter(++page,total)}</div></article>`).join('');
   const photos = Array.from({length:photoPages},(_,index)=>`<article class="sheet safe-sheet safe-photo-sheet"><div class="safe-frame">
     ${locateReportHeader('Utility locate - photographic record')}${reportSection('PROJECT PHOTOGRAPHS','')}

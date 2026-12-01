@@ -376,6 +376,7 @@
   }
 
   async function renderReportWithVisibleMap() {
+    if (typeof activeReportPage !== "undefined" && activeReportPage === "project-report" && typeof ensureProjectAddressMap === "function") await ensureProjectAddressMap();
     if (typeof renderReport === "function") renderReport();
     await new Promise((resolve) => requestAnimationFrame(resolve));
     if (typeof activeReportPage !== "undefined" && activeReportPage === "project-report") return;
