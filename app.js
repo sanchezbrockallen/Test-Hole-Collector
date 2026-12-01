@@ -955,7 +955,7 @@ async function photoToStorageDataUrl(file) {
 
   try {
     const image = await imageFromDataUrl(dataUrl);
-    const maxSide = 1800;
+    const maxSide = 2400;
     const scale = Math.min(1, maxSide / Math.max(image.naturalWidth || image.width, image.naturalHeight || image.height));
     const width = Math.max(1, Math.round((image.naturalWidth || image.width) * scale));
     const height = Math.max(1, Math.round((image.naturalHeight || image.height) * scale));
@@ -968,7 +968,7 @@ async function photoToStorageDataUrl(file) {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
-    return canvas.toDataURL("image/jpeg", 0.78);
+    return canvas.toDataURL("image/jpeg", 0.92);
   } catch (error) {
     return dataUrl;
   }
@@ -1524,11 +1524,10 @@ async function createReportPdfBlob(onProgress) {
   document.body.appendChild(stage);
 
   try {
-    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: "portrait", unit: "in", format: "letter", compress: true });
-    const captureScale = isIos ? 1.05 : 1.25;
-    const jpegQuality = isIos ? 0.68 : 0.72;
+    const captureScale = 300 / 96;
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
     for (let index = 0; index < sheets.length; index += 1) {
       if (onProgress) onProgress(index + 1, sheets.length);
@@ -1553,7 +1552,9 @@ async function createReportPdfBlob(onProgress) {
         scrollY: 0,
       });
       if (index > 0) pdf.addPage("letter", "portrait");
-      pdf.addImage(canvas.toDataURL("image/jpeg", jpegQuality), "JPEG", 0, 0, 8.5, 11, undefined, "FAST");
+      pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, 8.5, 11, undefined, "FAST");
+      canvas.width = 0;
+      canvas.height = 0;
     }
 
     return pdf.output("blob");

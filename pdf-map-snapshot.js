@@ -280,8 +280,7 @@
     const scrollTop = -imageTop;
     const marker = document.querySelector("#pinLayer .th-marker.selected") || document.querySelector("#pinLayer .th-marker");
     const markerAnchor = markerAnchorInMap(marker, bounds);
-    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    const scale = isIos ? 1.4 : 1.8;
+    const scale = 3.125; // 300 DPI at 96 CSS pixels per inch.
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(bounds.width * scale);
     canvas.height = Math.ceil(bounds.height * scale);
@@ -306,7 +305,7 @@
         drawLabel(ctx, hole, markerAnchor, markerZoom, bounds.width);
       }
 
-      return canvas.toDataURL("image/jpeg", isIos ? 0.78 : 0.82);
+      return canvas.toDataURL("image/png");
     } catch (error) {
       const stage = document.createElement("div");
       stage.style.position = "fixed";
@@ -358,7 +357,7 @@
           scrollX: 0,
           scrollY: 0,
         });
-        return fallbackCanvas.toDataURL("image/jpeg", isIos ? 0.78 : 0.82);
+        return fallbackCanvas.toDataURL("image/png");
       } finally {
         stage.remove();
       }
@@ -403,11 +402,12 @@
     document.body.appendChild(stage);
 
     try {
-      const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: "portrait", unit: "in", format: "letter", compress: true });
-      const captureScale = isIos ? 1.05 : 1.25;
-      const jpegQuality = isIos ? 0.68 : 0.72;
+      // Letter at 300 DPI: 2550 x 3300 pixels, including on iPhone.
+      // Render one page at a time to bound canvas memory on mobile devices.
+      const captureScale = 300 / 96;
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
       for (let index = 0; index < sheets.length; index += 1) {
         if (onProgress) onProgress(index + 1, sheets.length);
@@ -440,7 +440,10 @@
         });
 
         if (index > 0) pdf.addPage("letter", "portrait");
-        pdf.addImage(canvas.toDataURL("image/jpeg", jpegQuality), "JPEG", 0, 0, 8.5, 11, undefined, "FAST");
+        // Lossless encoding prevents JPEG halos around type and thin linework.
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, 8.5, 11, undefined, "FAST");
+        canvas.width = 0;
+        canvas.height = 0;
       }
 
       return pdf.output("blob");
