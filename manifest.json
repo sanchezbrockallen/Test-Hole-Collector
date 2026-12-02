@@ -1,16 +1,28 @@
 {
-  "name": "Test Hole Collector",
-  "short_name": "TH Collector",
+  "name": "SafeScan Field Reports",
+  "short_name": "SafeScan",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#f6f7f5",
   "theme_color": "#1f4f47",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "assets/icons/safescan-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/safescan-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/safescan-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
