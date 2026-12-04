@@ -45,11 +45,11 @@ function reportCrossSection(hole, pipe, utilityId) {
   </svg>`;
 }
 function reportLocationMap(hole) {
-  const mapImage=hole.mapImage || state.mapImage || "";
+  const mapImage=MapGeometry.highResolutionUrl(hole.mapImage || state.mapImage || "");
   const zoom=hole.mapZoom || state.mapZoom || 1;
   return `<div class="safe-map-box"><div class="north-arrow" aria-hidden="true">N</div><div class="report-map"><div class="report-map-layer" style="${reportMapLayerStyle(hole,zoom)}">
   ${mapImage ? `<img src="${mapImage}" alt="Test hole location aerial">` : `<div class="map-placeholder"><strong>No aerial attached</strong><span>Generate or upload an aerial for this hole.</span></div>`}
-  ${hole.mapLabelImage ? `<img class="report-label-image" src="${hole.mapLabelImage}" alt="Map labels">` : ""}
+  ${hole.mapLabelImage ? `<img class="report-label-image" src="${MapGeometry.highResolutionUrl(hole.mapLabelImage)}" alt="Map labels">` : ""}
   ${mapImage && Number.isFinite(hole.mapX) && Number.isFinite(hole.mapY) ? `<span class="report-th-marker" style="left:${hole.mapX}%;top:${hole.mapY}%;--marker-zoom:${markerZoom(zoom)}">${hole.pipes.map(pipe=>pipeOverlay(pipe,"report-pipe-bearing","px",markerZoom(zoom),true)).join("")}<span class="report-th-crosshair" aria-hidden="true"><svg viewBox="-50 -50 100 100"><circle cx="0" cy="0" r="22"></circle><line x1="-36" y1="0" x2="36" y2="0"></line><line x1="0" y1="-36" x2="0" y2="36"></line></svg></span><span class="report-th-label">${mapPointLabel(hole)}</span></span>` : ""}
   </div></div></div><p class="safe-map-note">Location reference only - not to scale. Lines beyond exposure are illustrative.</p>`;
 }

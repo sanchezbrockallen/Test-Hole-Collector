@@ -40,3 +40,15 @@ ctx.updateJob('DISTRICT_ISSUE_001',{jobId:batches.ids[0],action:'issue',date:'20
 const visitField=ctx.fieldJob_('VISIT:VISIT-1');assert.equal(visitField.v[0],'VISIT:VISIT-1');assert.match(visitField.v[2],/123-000/);
 assert.throws(()=>ctx.fieldJob_('VISIT:NONEXISTENT'),/missing/);
 console.log('Passed: authorization, validation, idempotency, formula preservation, invoice/payment mapping, visit eligibility, report conflicts, receipt files, district draft conversion and invoice-to-visit reconciliation.');
+
+// The field landing page uses the live Jobs table, including jobs just created above.
+ctx.PORTAL_HTML_="let page='home';";
+ctx.HtmlService={createHtmlOutput:html=>({html,setTitle(){return this},addMetaTag(){return this}})};
+assert.equal(ctx.doGet({parameter:{view:'field'}}).html,"let page='field';");
+assert.equal(ctx.doGet({parameter:{}}).html,"let page='home';");
+for(const name of ['Quarterly Billing','District Billing'])sheets[name]=new Sheet(name);
+assert.ok(ctx.getOperations().Jobs.some(r=>r.v[0]===job.id));
+assert.throws(()=>ctx.doGet({parameter:{view:'field',job:'MISSING'}}),/missing/);
+console.log('Passed: authorized field landing route and live availability of newly created Operations jobs.');
+
+assert.equal(ctx.doGet({parameter:{view:'field-jobs'}}).html,"let page='field';");

@@ -19,7 +19,7 @@ function layoutMapView(center=true){
 }
 function renderMapImage(){
   const hole=selectedHole(),canvas=$('mapCanvas'),image=$('mapImage'),labels=$('mapLabelImage');
-  const source=(hole&&hole.mapImage)||state.mapImage||'',labelSource=(hole&&hole.mapLabelImage)||'';
+  const source=MapGeometry.highResolutionUrl((hole&&hole.mapImage)||state.mapImage||''),labelSource=MapGeometry.highResolutionUrl((hole&&hole.mapLabelImage)||'');
   if(image.getAttribute('src')!==source){if(source)image.src=source;else image.removeAttribute('src');}
   if(labels.getAttribute('src')!==labelSource){if(labelSource)labels.src=labelSource;else labels.removeAttribute('src');}
   canvas.classList.toggle('has-image',Boolean(source));canvas.classList.toggle('has-labels',Boolean(labelSource));

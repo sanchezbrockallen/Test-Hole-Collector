@@ -3,6 +3,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const context=vm.createContext({console,crypto:{randomUUID:()=>`test-${Math.random()}`},window:{addEventListener(){}},navigator:{},document:{},setTimeout,clearTimeout,assert});
 vm.runInContext(fs.readFileSync('app.js','utf8').replace('\ninitializeApp();','\n// Initialization omitted for model tests.'),context);
+context.MapGeometry=require('../map-geometry.js');
 vm.runInContext(fs.readFileSync('report-layout.js','utf8'),context);
 vm.runInContext(`
 const legacy={project:{projectName:'Existing project'},holes:[{id:'old',holeName:'TH-4',utilityType:'Water',elevation:'104.35',topPipeElevation:'100.45',utilitySize:'6 in',material:'PVC',photos:[{name:'old photo',src:'data:image/png;base64,AA=='}]}],selectedId:'old'};

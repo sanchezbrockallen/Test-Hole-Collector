@@ -53,3 +53,11 @@ node tests/map-geometry.test.js
 `Code.gs` is generated from `src/Server.js`, `src/Portal.html`, `src/FieldBridge.js` and the existing report app. Rebuild after changing either app. Generated source includes branding and application code only.
 
 The `appsscript.json` file is an optional manifest with V8, New York time and an initial owner-only web app declaration. Standard setup through the Google deployment UI works without pasting it.
+
+## Map and field-workspace update (December 2026)
+
+The standalone app links to **Operations jobs**. The connected app has a **Field reports** tab with all Jobs and 811 visits, search and Refresh. Open a job to prefill its field report; use **All field jobs** to return. Reports still require **Save report to Drive** before switching. Local standalone projects remain separate until manually transferred.
+
+Satellite requests now use 3200 × 2400 pixels. Older generated aerial URLs upgrade at display/export without changing their geographic bounds. Uploaded low-resolution images retain their original detail. PDF pages use original aerial layers at the report aspect ratio rather than a phone viewport screenshot, with lossless 300-DPI output and aspect-preserving photo/logo rendering.
+
+To update an existing deployment: copy the latest generated Code.gs into the existing project and save, then **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Keep the existing account/access settings. The deployment URL stays the same; no setup or new deployment is required.

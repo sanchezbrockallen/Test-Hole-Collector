@@ -1,5 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({console,crypto:{randomUUID:()=>`test-${Math.random()}`},window:{addEventListener(){}},navigator:{},document:{readyState:'loading',addEventListener(){}},setTimeout,clearTimeout,assert});
+ctx.MapGeometry=require('../map-geometry.js');
 vm.runInContext(fs.readFileSync('app.js','utf8').replace('\ninitializeApp();',''),ctx);
 vm.runInContext(fs.readFileSync('report-layout.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync('project-report.js','utf8'),ctx);

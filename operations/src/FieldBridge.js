@@ -6,7 +6,7 @@ const cloudKey=()=>crypto.randomUUID();
 const cloudStatus=document.createElement('p');cloudStatus.setAttribute('role','status');cloudStatus.textContent='Loading this job from Drive…';
 const cloudBar=document.createElement('section');cloudBar.style.cssText='position:sticky;top:0;z-index:100;background:#fff5e4;border-bottom:2px solid #e88a00;padding:12px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
 const saveCloud=document.createElement('button');saveCloud.textContent='Save report to Drive';saveCloud.disabled=true;
-const backCloud=document.createElement('a');backCloud.textContent='Back to jobs';backCloud.target='_top';cloudBar.append(backCloud,saveCloud,cloudStatus);document.body.prepend(cloudBar);
+const backCloud=document.createElement('a');backCloud.textContent='All field jobs';backCloud.target='_top';cloudBar.append(backCloud,saveCloud,cloudStatus);document.body.prepend(cloudBar);
 const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:90px 0 0;background:#ffffffee;z-index:99;display:grid;place-items:center;padding:30px';overlay.textContent='Loading the linked job…';document.body.appendChild(overlay);
 async function persistCloud(){if(!cloudLoaded)throw new Error('Wait for the linked job to load.');if(cloudSaving)throw new Error('A report save is already running.');cloudSaving=true;saveCloud.disabled=true;cloudStatus.textContent='Saving report and photos to Drive…';try{const result=await cloudCall('saveFieldReport',cloudKey(),{jobId:cloudJobId,version:cloudVersion,snapshot:JSON.parse(JSON.stringify(state))});cloudVersion=result.version;cloudStatus.textContent='Saved to Drive. Version '+cloudVersion+'.';return result;}catch(e){cloudStatus.textContent=e.message;throw e;}finally{cloudSaving=false;saveCloud.disabled=false;}}
 saveCloud.addEventListener('click',()=>persistCloud().catch(()=>{}));
@@ -17,7 +17,8 @@ window.safeScanCloudPdfReady=async(blob,filename)=>{
 };
 safeScanFieldReady.then(async()=>{
  try{
- const context=await cloudCall('getFieldContext',cloudJobId);cloudVersion=context.version;backCloud.href=context.url;
+ const context=await cloudCall('getFieldContext',cloudJobId);cloudVersion=context.version;backCloud.href=context.url+'?view=field-jobs';
+ const operationsLink=document.getElementById('operationsJobsLink');if(operationsLink){operationsLink.href=backCloud.href;operationsLink.target='_top';}
  // Separate browser drafts by cloud job so a previous job can never leak into this report.
  activeProjectId='cloud-'+cloudJobId;projectRecords=[{id:activeProjectId,name:context.job[2],updatedAt:new Date().toISOString()}];
  const local=await readProjectData(activeProjectId).catch(()=>null);

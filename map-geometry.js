@@ -21,7 +21,18 @@
     const halfWidth=span/2,halfHeight=halfWidth*height/width;
     return [x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight].join(',');
   }
-  const api={fit,centered,point,projectedBbox};
+  function highResolutionUrl(source){
+    try{
+      const url=new URL(source);
+      if(url.hostname!=='services.arcgisonline.com'||!url.pathname.endsWith('/MapServer/export'))return source;
+      const [w,h]=(url.searchParams.get('size')||'1000,750').split(',').map(Number);
+      if(!(w>0&&h>0)||Math.max(w,h)>=3200)return source;
+      const scale=3200/Math.max(w,h);
+      url.searchParams.set('size',`${Math.round(w*scale)},${Math.round(h*scale)}`);
+      return url.href;
+    }catch{return source;}
+  }
+  const api={fit,centered,point,projectedBbox,highResolutionUrl};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.MapGeometry=api;
 })(typeof window==='undefined'?this:window);

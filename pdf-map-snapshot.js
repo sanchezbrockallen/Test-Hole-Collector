@@ -379,10 +379,13 @@
     if (typeof renderReport === "function") renderReport();
     await new Promise((resolve) => requestAnimationFrame(resolve));
     if (typeof activeReportPage !== "undefined" && activeReportPage === "project-report") return;
-    const snapshot = await captureVisibleMap();
-    if (typeof renderReport === "function") renderReport();
-    applyMapSnapshot(snapshot);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await Promise.all(Array.from(document.querySelectorAll('#reportPreview img, #printReport img')).map(image => {
+      if (!image.getAttribute('src') || image.complete && image.naturalWidth) return Promise.resolve();
+      return image.decode().catch(() => { throw new Error('A report image could not load. Check your connection and try again.'); });
+    }));
+    // Lay out the original aerial at report dimensions. A phone viewport screenshot
+    // has a different aspect ratio and throws away source pixels before PDF rendering.
+    if (typeof layoutReportMaps === "function") layoutReportMaps();
   }
 
   async function createPdfBlob(onProgress) {
@@ -424,9 +427,25 @@
             setTimeout(() => { if (!image.complete) reject(new Error("A report image timed out. Check your connection.")); }, 15000);
           });
         }));
+        if (typeof layoutReportMaps === "function") layoutReportMaps(stage);
         const bounds = sheet.getBoundingClientRect();
         const canvas = await window.html2canvas(sheet, {
           backgroundColor: "#ffffff",
+          // html2canvas does not implement object-fit. Background sizing preserves
+          // photo crops and logo proportions in the isolated PDF clone.
+          onclone: (doc) => {
+            doc.querySelectorAll('.pdf-render-stage img').forEach(image => {
+              const style=doc.defaultView.getComputedStyle(image);
+              if(!['contain','cover'].includes(style.objectFit)||!image.src)return;
+              const box=doc.createElement('div');
+              box.style.cssText=Array.from(style).map(key=>`${key}:${style.getPropertyValue(key)}`).join(';');
+              box.style.backgroundImage=`url("${image.src}")`;
+              box.style.backgroundSize=style.objectFit;
+              box.style.backgroundPosition=style.objectPosition;
+              box.style.backgroundRepeat='no-repeat';
+              image.replaceWith(box);
+            });
+          },
           scale: captureScale,
           useCORS: true,
           allowTaint: true,

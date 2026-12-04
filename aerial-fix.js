@@ -67,7 +67,7 @@
       bbox,
       bboxSR: "3857",
       imageSR: "3857",
-      size: "1000,750",
+      size: "3200,2400",
       dpi: "96",
       format: format || (transparent ? "png32" : "jpg"),
       transparent: transparent ? "true" : "false",
