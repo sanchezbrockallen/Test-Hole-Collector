@@ -161,16 +161,28 @@ function makeDocument(key,p){return op_(key,'makeDocument',()=>{
  if(!lines.length||lines.some(r=>r.v[9]||!Number.isFinite(Number(r.v[17]))))throw new Error('Resolve the Items pricing checks before exporting.');
  if(job.v[22])throw new Error('Resolve job input checks: '+job.v[22]);
  const draft=invoice&&!job.v[7];const ref=invoice?(job.v[13]||'SS-I-'+p.jobId):job.v[12];const title=(invoice?'Invoice':'Quote')+(draft?' DRAFT':'')+' '+ref;
- const doc=DocumentApp.create(title),body=doc.getBody();body.setMarginTop(36).setMarginBottom(36);
- if(typeof BRAND_LOGO_BASE64_!=='undefined'){const logo=body.appendImage(Utilities.newBlob(Utilities.base64Decode(BRAND_LOGO_BASE64_),'image/png','SafeScan.png'));const ratio=logo.getHeight()/logo.getWidth();logo.setWidth(150).setHeight(Math.round(150*ratio));}
- body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING1);
- const setup=rows_('Setup',6,2,16).map(r=>r.v);body.appendParagraph(setup.slice(0,5).map(r=>r[1]).filter(Boolean).join('\n'));
- body.appendParagraph('Bill to: '+client.v.slice(1,7).filter(Boolean).join('\n'));
- body.appendParagraph('Project: '+job.v[2]+'\nJob: '+p.jobId+'\nLocation: '+(job.v[25]||'')+'\nDate: '+(invoice?(job.v[7]||Utilities.formatDate(new Date(),'America/New_York','yyyy-MM-dd')):job.v[4]));
- if(invoice&&job.v[8])body.appendParagraph('Payment due: '+job.v[8]);
- body.appendParagraph(job.v[10]||'');const table=[['Description','Quantity','Rate','Amount']];let total=0;
- lines.forEach(r=>{const amount=Number(r.v[17]);total+=amount;table.push([String(r.v[7]),String(r.v[12]),'$'+Number(r.v[6]).toFixed(2),'$'+amount.toFixed(2)]);});body.appendTable(table);body.appendParagraph('Total: $'+total.toFixed(2)).editAsText().setBold(true);
- if(invoice){body.appendParagraph('Payments recorded: $'+Number(job.v[15]||0).toFixed(2));body.appendParagraph('Balance: $'+(total-Number(job.v[15]||0)).toFixed(2));body.appendParagraph(setup.find(r=>r[0]==='Invoice note')?.[1]||'Thank you for choosing SafeScan.');if(draft)body.appendParagraph('DRAFT - not recorded as issued.');}
+ const doc=DocumentApp.create(title),body=doc.getBody();body.setMarginTop(36).setMarginBottom(36).setMarginLeft(45).setMarginRight(45);
+ body.setAttributes({[DocumentApp.Attribute.FONT_FAMILY]:'Arial',[DocumentApp.Attribute.FONT_SIZE]:10,[DocumentApp.Attribute.FOREGROUND_COLOR]:'#222c38'});
+ if(typeof BRAND_LOGO_BASE64_!=='undefined'){const logo=body.appendImage(Utilities.newBlob(Utilities.base64Decode(BRAND_LOGO_BASE64_),'image/png','SafeScan.png'));const ratio=logo.getHeight()/logo.getWidth();logo.setWidth(125).setHeight(Math.round(125*ratio));}
+ const heading=body.appendParagraph(invoice?'INVOICE':'QUOTE');heading.setSpacingBefore(10).setSpacingAfter(3);heading.editAsText().setBold(true).setFontSize(22).setForegroundColor('#222c38');
+ const refLine=body.appendParagraph((draft?'DRAFT  •  ':'')+ref);refLine.setSpacingAfter(12);refLine.editAsText().setBold(true).setFontSize(11).setForegroundColor(draft?'#a65500':'#66717c');
+ const setup=rows_('Setup',6,2,16).map(r=>r.v);
+ // Do not include the owner's street address by default; contact details remain useful.
+ const business=setup.slice(0,5).map(r=>String(r[1]||'')).filter(v=>v&&!/bondarenko/i.test(v));
+ const bill=[client.v[1],client.v[2]!==client.v[1]?client.v[2]:'',client.v[5],client.v[6],client.v[3],client.v[4]].filter(Boolean);
+ const info=body.appendTable([['FROM','BILL TO'],[business.join('\n'),bill.join('\n')]]);info.setBorderWidth(0);
+ for(let i=0;i<2;i++){const h=info.getCell(0,i);h.setBackgroundColor('#f0f3f5');h.editAsText().setBold(true).setFontSize(9).setForegroundColor('#66717c');}
+ body.appendParagraph('');
+ const details=[['PROJECT',String(job.v[2]||'')],['JOB',String(p.jobId)],['DATE',String(invoice?(job.v[7]||Utilities.formatDate(new Date(),'America/New_York','yyyy-MM-dd')):job.v[4]||'')]];
+ if(job.v[25])details.push(['SITE',String(job.v[25])]);if(invoice&&job.v[8])details.push(['PAYMENT DUE',String(job.v[8])]);
+ const detailTable=body.appendTable(details);detailTable.setBorderWidth(0);for(let i=0;i<details.length;i++)detailTable.getCell(i,0).editAsText().setBold(true).setForegroundColor('#66717c');
+ if(job.v[10])body.appendParagraph(String(job.v[10])).setSpacingBefore(8).setSpacingAfter(8);
+ const table=[['DESCRIPTION','QTY','RATE','AMOUNT']];let total=0;
+ lines.forEach(r=>{const amount=Number(r.v[17]);total+=amount;table.push([String(r.v[7]),String(r.v[12]),'$'+Number(r.v[6]).toFixed(2),'$'+amount.toFixed(2)]);});
+ const items=body.appendTable(table);items.setBorderColor('#d0d7de').setBorderWidth(.5);for(let i=0;i<4;i++){items.getCell(0,i).setBackgroundColor('#222c38');items.getCell(0,i).editAsText().setBold(true).setForegroundColor('#ffffff').setFontSize(9);}
+ const fmt=n=>'$'+Number(n||0).toFixed(2);const totals=invoice?[['TOTAL',fmt(total)],['PAYMENTS',fmt(job.v[15])],['BALANCE DUE',fmt(total-Number(job.v[15]||0))]]:[['TOTAL',fmt(total)]];
+ body.appendParagraph('');const summary=body.appendTable(totals);summary.setBorderWidth(0);const last=summary.getRow(totals.length-1);for(let i=0;i<2;i++){last.getCell(i).setBackgroundColor('#fff2dc');last.getCell(i).editAsText().setBold(true).setFontSize(12);}
+ if(invoice){body.appendParagraph(setup.find(r=>r[0]==='Invoice note')?.[1]||'Thank you for choosing SafeScan.').setSpacingBefore(16);if(draft)body.appendParagraph('DRAFT — not recorded as issued.').editAsText().setForegroundColor('#a65500').setBold(true);}
  else{const rates=sheet_('Rates');body.appendParagraph(String(rates.getRange('O9').getDisplayValue()||''));body.appendParagraph('Approval: _____________________   Date: ______________');}
  doc.saveAndClose();DriveApp.getFileById(doc.getId()).moveTo(folder_());const pdf=folder_().createFile(DriveApp.getFileById(doc.getId()).getAs('application/pdf').setName(title+'.pdf'));return{url:pdf.getUrl(),documentUrl:doc.getUrl(),draft};
 });}
