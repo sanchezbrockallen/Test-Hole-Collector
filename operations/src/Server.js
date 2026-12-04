@@ -10,30 +10,47 @@ const SCHEMAS_ = {
  Clients:['Client ID','Company / client','Contact','Email','Phone','Street / suite','City, state, ZIP','Notes'],
  Jobs:['Job #','Customer','Job / project','Job type','Quote date','Quote status','Service date','Invoice date','Payment due','Invoice status','Work description','Internal notes','Quote #','Invoice #','Quote / invoice total','Payments received','Balance due','Deposits / credits','Payment status','Job costs recorded','Invoice less job costs','Client ID (automatic)','Input check','Review count','Next step','Site address'],
  Items:['Job ID','Line #','Service','Custom description','Quantity / hours','Fixed / custom rate','Rate used','Description on document','Job / line key','Review','Standard rate','Review count','Billable quantity','Base cost (cost-plus)','Minimum override','Unit','Rate / scope notes','Line total'],
+ 'App Users':['Email','Name','Role','Enabled'],
+ 'App Assignments':['Job ID','Email','Updated'],
+ 'App Reports':['Submission ID','Job ID','Field version','Report type','Hole ID','File name','File ID','Submitted by','Submitted at'],
  'App Jobs':['Job ID','Work status','Field file ID','Field version','Updated','PDF file ID'],
  'App District Links':['Job ID','Visit ID','Ticket key','Draft reference'],
  'App Activity':['Operation ID','User','Action','State','Result','Updated']
 };
 function setupSafeScan() {
  const props=PropertiesService.getScriptProperties(), email=Session.getEffectiveUser().getEmail().toLowerCase();
+ if(Session.getActiveUser().getEmail().toLowerCase()!==email)throw new Error('Only the signed-in owner can run setup.');
  if(!email)throw new Error('Run setup while signed in to the Google account that owns the spreadsheet.');
  if(props.getProperty('OWNER_EMAIL')&&props.getProperty('OWNER_EMAIL')!==email)throw new Error('Only the configured owner can run setup.');
  const ss=SpreadsheetApp.openById(DEFAULT_SHEET_ID_);
  if(ss.getOwner()&&ss.getOwner().getEmail().toLowerCase()!==email)throw new Error('Run setup as the spreadsheet owner.');
  props.setProperties({SHEET_ID:DEFAULT_SHEET_ID_,OWNER_EMAIL:email});
- for(const name of ['App Jobs','App Activity','App District Links'])if(!ss.getSheetByName(name)){
+ for(const name of ['App Jobs','App Activity','App District Links','App Users','App Assignments','App Reports'])if(!ss.getSheetByName(name)){
   const sh=ss.insertSheet(name);sh.getRange(1,1,1,SCHEMAS_[name].length).setValues([SCHEMAS_[name]]);sh.setFrozenRows(1);
  }
  if(!props.getProperty('FOLDER_ID'))props.setProperty('FOLDER_ID',DriveApp.createFolder('SafeScan Operations').getId());
  return 'Setup complete. Deploy as Web app, execute as User accessing the web app, access Only myself initially.';
 }
-function user_(){
- const p=PropertiesService.getScriptProperties(), email=Session.getActiveUser().getEmail().toLowerCase();
- const owner=p.getProperty('OWNER_EMAIL');if(!owner)throw new Error('Run setupSafeScan in the script editor first.');
- const allowed=[owner].concat((p.getProperty('ALLOWED_EMAILS')||'').toLowerCase().split(',').map(x=>x.trim()));
- if(!email||!allowed.includes(email))throw new Error('This Google account is not authorized for SafeScan. Ask the owner to add your email and share the spreadsheet and Operations folder.');
- return email;
+function identity_(){
+ const p=PropertiesService.getScriptProperties(),email=Session.getActiveUser().getEmail().toLowerCase().trim(),owner=p.getProperty('OWNER_EMAIL');
+ if(!owner)throw new Error('Run setupSafeScan in the script editor first.');
+ if(!email)throw new Error('Sign in with your SafeScan Google Workspace account. Google did not provide a verified identity.');
+ if(email===owner)return{email,role:'owner'};
+ if(!email.endsWith('@safescanutilities.com'))throw new Error('This Google account is not authorized for SafeScan.');
+ const users=db_().getSheetByName('App Users')?rows_('App Users',2,4).filter(r=>String(r.v[0]).toLowerCase()===email):[];
+ if(users.length!==1||users[0].v[3]!=='Yes'||!['field','office'].includes(users[0].v[2]))throw new Error('This Google account is not authorized for SafeScan. Ask the owner to enable your account.');
+ return{email,role:users[0].v[2]};
 }
+function user_(){const u=identity_();if(u.role==='field')throw new Error('Office access required.');return u.email;}
+function owner_(){const u=identity_();if(u.role!=='owner')throw new Error('Owner access required.');return u.email;}
+function fieldAccess_(jobId){const u=identity_();if(u.role==='field'&&!rows_('App Assignments',2,3).some(r=>r.v[0]===jobId&&String(r.v[1]).toLowerCase()===u.email))throw new Error('This project is not assigned to you.');fieldJob_(jobId);return u;}
+function fieldJobData_(job){const safe=Array(26).fill('');for(const i of [0,1,2,3,6,10,25])safe[i]=job.v[i];return safe;}
+function getFieldProjects(){const u=identity_(),assigned=u.role==='field'?new Set(rows_('App Assignments',2,3).filter(r=>String(r.v[1]).toLowerCase()===u.email).map(r=>r.v[0])):null;
+ const ids=rows_('Jobs').filter(r=>r.v[0]).map(r=>String(r.v[0])).concat(rows_('Locate Visits',2,15).filter(r=>r.v[0]).map(r=>'VISIT:'+r.v[0]));
+ return{email:u.email,url:ScriptApp.getService().getUrl(),projects:ids.filter(id=>!assigned||assigned.has(id)).map(id=>{const j=fieldJob_(id).v,m=rows_('App Jobs',2,6).find(r=>r.v[0]===id);return{id,name:j[2],client:j[1],address:j[25],date:j[6],status:m?m.v[1]:'Assigned'};})};
+}
+function saveAppUser(key,p){owner_();return op_(key,'saveAppUser',()=>{owner_();const email=String(p.email||'').trim().toLowerCase();if(!/^[a-z0-9._%+-]+@safescanutilities\.com$/.test(email)||!['field','office'].includes(p.role))throw new Error('Use a SafeScan work email and valid role.');if(email===PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL'))throw new Error('The owner account cannot be changed here.');const old=rows_('App Users',2,4).find(r=>r.v[0]===email),row=old?old.row:sheet_('App Users').getLastRow()+1;sheet_('App Users').getRange(row,1,1,4).setValues([[email,text_(p.name),p.role,p.enabled==='Yes'?'Yes':'No']]);return{email};});}
+function assignFieldJob(key,p){return op_(key,'assignFieldJob',()=>{fieldJob_(p.jobId);const email=String(p.email||'').trim().toLowerCase();const user=rows_('App Users',2,4).find(r=>r.v[0]===email&&r.v[3]==='Yes');if(!user)throw new Error('Choose an enabled employee.');const old=rows_('App Assignments',2,3).find(r=>r.v[0]===p.jobId&&r.v[1]===email);if(p.remove){if(old)write_('App Assignments',old.row,{0:'',1:'',2:''});}else if(!old)sheet_('App Assignments').getRange(sheet_('App Assignments').getLastRow()+1,1,1,3).setValues([[p.jobId,email,new Date().toISOString()]]);return{jobId:p.jobId};});}
 function db_(){return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));}
 function folder_(){return DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));}
 function text_(v,max=2000){let s=String(v==null?'':v).trim();if(s.length>max)throw new Error('Text is too long.');return /^[=+@-]/.test(s)?"'"+s:s;}
@@ -46,8 +63,8 @@ function rows_(name,start=7,cols=26,max=1000){const sh=sheet_(name);const n=Math
 function record_(name,id,start=7,cols=26){const row=rows_(name,start,cols).filter(r=>String(r.v[0])===String(id));if(row.length!==1)throw new Error('Record missing or duplicate: '+id);return row[0];}
 function free_(name,keyCols,start=7,end=206){const sh=sheet_(name);for(const r of rows_(name,start,Math.max(...keyCols)+1,end-start+1)){if(keyCols.every(i=>r.v[i]===''))return r.row;}throw new Error(name+' template is full. Extend its formulas and ranges before adding records.');}
 function write_(name,row,values){const sh=sheet_(name);for(const [col,value]of Object.entries(values))sh.getRange(row,Number(col)+1).setValue(value);}
-function op_(key,action,fn){
- const email=user_();if(!/^[a-zA-Z0-9_-]{12,100}$/.test(key||''))throw new Error('Invalid save ID. Reload the page.');
+function op_(key,action,fn,jobId){
+ const email=['saveFieldReport','saveReportPdf'].includes(action)?fieldAccess_(jobId).email:user_();if(!/^[a-zA-Z0-9_-]{12,100}$/.test(key||''))throw new Error('Invalid save ID. Reload the page.');
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const log=sheet_('App Activity'),previous=rows_('App Activity',2,6,10000).find(r=>r.v[0]===key);
@@ -57,11 +74,16 @@ function op_(key,action,fn){
   catch(e){log.getRange(row,4).setValue('Needs review');throw new Error(e.message+' Check records before repeating this save.');}
  }finally{lock.releaseLock();}
 }
-function doGet(e){user_();const params=(e&&e.parameter)||{};let html;if(params.view==='field'&&params.job){fieldJob_(params.job);html=fieldHtml_().replace('__CLOUD_JOB_JSON__',JSON.stringify(String(params.job)).replace(/</g,'\\u003c'));}else html=PORTAL_HTML_.replace("page='home'",['field','field-jobs'].includes(params.view)?"page='field'":"page='home'");return HtmlService.createHtmlOutput(html).setTitle('SafeScan Operations').addMetaTag('viewport','width=device-width, initial-scale=1');}
+function doGet(e){const u=identity_(),params=(e&&e.parameter)||{};let html;
+ if(params.view==='field'&&params.job){fieldAccess_(String(params.job));html=fieldHtml_().replace('__CLOUD_JOB_JSON__',JSON.stringify(String(params.job)).replace(/</g,'\\u003c'));}
+ else if(u.role==='field'||['field','field-jobs'].includes(params.view))html=FIELD_PORTAL_HTML_;
+ else{user_();html=PORTAL_HTML_;}
+ return HtmlService.createHtmlOutput(html).setTitle(u.role==='field'?'SafeScan Field Reports':'SafeScan Operations').addMetaTag('viewport','width=device-width, initial-scale=1');}
 function getOperations(){
  const email=user_();const names=['Clients','Jobs','Items','Rates','Payments','Expenses'];const data={email,url:ScriptApp.getService().getUrl(),sheetUrl:db_().getUrl(),folderUrl:folder_().getUrl()};
  for(const name of names)data[name]=rows_(name,7,name==='Rates'?12:26,name==='Rates'?100:1000).filter(r=>r.v.slice(0,name==='Expenses'?11:name==='Payments'?7:4).some(v=>v!==''));
  for(const name of ['811 Inbox','Locate Visits','Quarterly Billing','Quarterly Draft Lines','District Billing','App Jobs'])data[name]=rows_(name,2,name==='App Jobs'?6:15).filter(r=>r.v[0]!=='' );
+ data.role=identity_().role;for(const name of ['App Users','App Assignments','App Reports'])data[name]=rows_(name,2,SCHEMAS_[name].length).filter(r=>r.v[0]);
  return data;
 }
 function clientCreate_(p){
@@ -73,6 +95,7 @@ function clientCreate_(p){
 function createCustomer(key,p){return op_(key,'createCustomer',()=>clientCreate_(p));}
 function createJob(key,p){return op_(key,'createJob',()=>{
  if(!Array.isArray(p.lines)||p.lines.length<1||p.lines.length>10)throw new Error('Add between 1 and 10 service lines.');
+ const assignee=String(p.assignee||'').trim().toLowerCase();if(assignee&&!rows_('App Users',2,4).some(r=>r.v[0]===assignee&&r.v[3]==='Yes'))throw new Error('Choose an enabled employee.');
  const title=required_(p.title,'Job name'),quoteDate=date_(p.date),rates=rows_('Rates',7,12,100);
  // Validate everything before writing customer, job or item rows.
  const lines=p.lines.map(l=>{const rate=rates.find(r=>r.v[0]===l.service);if(!rate)throw new Error('Select an existing service.');if(rate.v[10]==='CUSTOM'&&!String(l.description||'').trim())throw new Error('Add a description for the custom service.');const quantity=num_(l.qty,'quantity',.01);const price=num_(l.rate,'rate');return{service:l.service,description:text_(l.description||rate.v[9]||l.service),qty:quantity,rate:price,minimum:l.minimum===''||l.minimum==null?'':num_(l.minimum,'minimum override')};});
@@ -82,7 +105,7 @@ function createJob(key,p){return op_(key,'createJob',()=>{
  if(rows_('Jobs').some(r=>r.v[0]===id))throw new Error('Job number already exists.');
  write_('Jobs',row,{0:id,1:client.v[1],2:title,3:text_(p.type||rates.find(r=>r.v[0]===lines[0].service).v[6]||'Utility locating (EM + GPR)'),4:quoteDate,5:'Draft',9:'Draft',10:text_(p.scope),11:text_(p.notes),12:'SS-Q-'+id,25:text_(p.address)});
  lines.forEach((l,i)=>write_('Items',blanks[i].row,{0:id,1:i+1,2:l.service,3:l.description,4:l.qty,5:l.rate,14:l.minimum}));
- meta_(id,{1:'Scheduled'});return{id};
+ meta_(id,{1:'Scheduled'});if(assignee)sheet_('App Assignments').getRange(sheet_('App Assignments').getLastRow()+1,1,1,3).setValues([[id,assignee,new Date().toISOString()]]);return{id};
 });}
 function meta_(jobId,changes){const sh=sheet_('App Jobs');let r=rows_('App Jobs',2,6).find(r=>r.v[0]===jobId);if(!r){const n=sh.getLastRow()+1;sh.getRange(n,1,1,6).setValues([[jobId,'Scheduled','',0,new Date().toISOString(),'']]);r={row:n,v:[jobId,'Scheduled','',0,'','']};}write_('App Jobs',r.row,Object.assign({},changes,{4:new Date().toISOString()}));return record_('App Jobs',jobId,2,6);}
 function updateJob(key,p){return op_(key,'updateJob',()=>{const job=record_('Jobs',p.jobId);if(p.action==='approve')write_('Jobs',job.row,{5:'Approved'});else if(p.action==='complete'){const d=date_(p.date);write_('Jobs',job.row,{6:d});meta_(p.jobId,{1:'Completed'});}else if(p.action==='issue'){
@@ -122,15 +145,15 @@ function saveReceipt(key,p){return op_(key,'saveReceipt',()=>{
  const row=free_('Expenses',[0,1,3,6],7,1006);const blob=decodeFile_(p.file);const f=folder_().createFile(blob.setName('Receipt-'+key+'-'+blob.getName()));
  write_('Expenses',row,{0:date,1:vendor,2:text_(p.category),3:text_(p.description),4:p.jobId||'',6:amount,7:p.paid?date:'',8:text_(p.method),9:f.getUrl(),10:text_(p.notes)});return{url:f.getUrl()};
 });}
-function getFieldContext(jobId){user_();const job=fieldJob_(jobId),meta=rows_('App Jobs',2,6).find(r=>r.v[0]===jobId);let snapshot=null;if(meta&&meta.v[2]){const file=DriveApp.getFileById(meta.v[2]);snapshot=JSON.parse(file.getBlob().getDataAsString());}return{job:job.v,snapshot,version:meta?Number(meta.v[3]):0,url:ScriptApp.getService().getUrl()};}
+function getFieldContext(jobId){fieldAccess_(jobId);const job=fieldJob_(jobId),meta=rows_('App Jobs',2,6).find(r=>r.v[0]===jobId);let snapshot=null;if(meta&&meta.v[2]){const file=DriveApp.getFileById(meta.v[2]);snapshot=JSON.parse(file.getBlob().getDataAsString());}return{job:fieldJobData_(job),snapshot,version:meta?Number(meta.v[3]):0,url:ScriptApp.getService().getUrl(),email:identity_().email};}
 function saveFieldReport(key,p){return op_(key,'saveFieldReport',()=>{
- fieldJob_(p.jobId);if(!p.snapshot||p.snapshot.project?.projectNumber!==p.jobId)throw new Error('Report job number does not match the linked job.');
+ fieldAccess_(p.jobId);if(!p.snapshot||p.snapshot.project?.projectNumber!==p.jobId)throw new Error('Report job number does not match the linked job.');
  const json=JSON.stringify(p.snapshot);if(json.length>20*1024*1024)throw new Error('Report exceeds 20 MB. Reduce photo sizes before saving.');
  const old=rows_('App Jobs',2,6).find(r=>r.v[0]===p.jobId),version=old?Number(old.v[3]):0;if(Number(p.version)!==version)throw new Error('Someone saved a newer report. Back up your local report, then reload the cloud copy before saving.');
  let file;if(old&&old.v[2]){file=DriveApp.getFileById(old.v[2]);file.setContent(json);}else file=folder_().createFile(p.jobId+'.thproject.json',json,'application/json');
- meta_(p.jobId,{2:file.getId(),3:version+1});return{version:version+1,url:file.getUrl()};
-});}
-function saveReportPdf(key,p){return op_(key,'saveReportPdf',()=>{fieldJob_(p.jobId);if(p.file.mime!=='application/pdf')throw new Error('PDF expected.');const f=folder_().createFile(decodeFile_(p.file,20*1024*1024));meta_(p.jobId,{5:f.getId()});if(p.jobId.startsWith('VISIT:')){const visit=record_('Locate Visits',p.jobId.slice(6),2,15);write_('Locate Visits',visit.row,{11:f.getUrl()});}return{url:f.getUrl()};});}
+ meta_(p.jobId,{2:file.getId(),3:version+1,1:'In progress'});return{version:version+1,url:file.getUrl()};
+},p.jobId);}
+function saveReportPdf(key,p){return op_(key,'saveReportPdf',()=>{const u=fieldAccess_(p.jobId);if(p.file.mime!=='application/pdf')throw new Error('PDF expected.');const meta=rows_('App Jobs',2,6).find(r=>r.v[0]===p.jobId);if(!meta||Number(p.version)!==Number(meta.v[3]))throw new Error('Save the latest report data before submitting its PDF.');const f=folder_().createFile(decodeFile_(p.file,20*1024*1024));sheet_('App Reports').getRange(sheet_('App Reports').getLastRow()+1,1,1,9).setValues([[key,p.jobId,Number(p.version),text_(p.reportType||'Report'),text_(p.holeId||''),text_(p.file.name),f.getId(),u.email,new Date().toISOString()]]);meta_(p.jobId,{5:f.getId(),1:'Submitted for review'});if(p.jobId.startsWith('VISIT:')){const visit=record_('Locate Visits',p.jobId.slice(6),2,15);write_('Locate Visits',visit.row,{11:f.getUrl()});}return{submitted:true};},p.jobId);}
 function makeDocument(key,p){return op_(key,'makeDocument',()=>{
  const job=record_('Jobs',p.jobId),client=rows_('Clients',7,8,200).find(r=>r.v[1]===job.v[1]);if(!client)throw new Error('Customer missing.');
  const invoice=p.kind==='invoice';if(!invoice&&p.kind!=='quote')throw new Error('Choose quote or invoice.');

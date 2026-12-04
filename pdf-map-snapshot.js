@@ -17,7 +17,7 @@
   function pdfFileNameLocal() {
     const project = typeof state !== "undefined" && state.project ? state.project : {};
     const raw = project.projectFileName || project.projectNumber || project.projectName || "test-hole-project";
-    return `${safeFilePartLocal(raw)}${typeof activeReportPage !== "undefined" && activeReportPage === "project-report" ? "-project-report" : ""}.pdf`;
+    return `${safeFilePartLocal(raw)}${typeof activeReportPage !== "undefined" && activeReportPage === "project-report" ? "-project-report" : "-"+safeFilePartLocal((typeof selectedHole === "function" && selectedHole()?.holeName)||"test-hole")}.pdf`;
   }
 
   function setPdfButtonsLocal(disabled, text) {

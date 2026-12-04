@@ -9,6 +9,7 @@ logo.quantize(colors=128).save(out/'brand-logo.png',optimize=True)
 logo64=base64.b64encode((out/'brand-logo.png').read_bytes()).decode()
 logo_url='data:image/png;base64,'+logo64
 portal=(out/'src/Portal.html').read_text().replace('__LOGO__',logo_url)
+field_portal=(out/'src/FieldPortal.html').read_text().replace('__LOGO__',logo_url)
 field=(root/'index.html').read_text()
 field=re.sub(r'\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>','',field)
 field=field.replace('<head>','<head><base target="_top">')
@@ -40,7 +41,7 @@ identity='<script>window.safeScanCloudJobId=__CLOUD_JOB_JSON__;</script>'
 field=field.replace(identity,'').replace('<body>','<body>'+identity)
 # One file to paste into a container-bound Apps Script project. The bundle contains code/branding only.
 server=(out/'src/Server.js').read_text()
-compiled=server+'\nconst BRAND_LOGO_BASE64_ = '+json.dumps(logo64)+';\nconst PORTAL_HTML_ = '+json.dumps(portal)+';\nconst FIELD_GZIP64_ = '+json.dumps(base64.b64encode(gzip.compress(field.encode(),mtime=0)).decode())+';\nfunction fieldHtml_(){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(FIELD_GZIP64_),"application/gzip")).getDataAsString();}\n'
+compiled=server+'\nconst BRAND_LOGO_BASE64_ = '+json.dumps(logo64)+';\nconst PORTAL_HTML_ = '+json.dumps(portal)+';\nconst FIELD_PORTAL_HTML_ = '+json.dumps(field_portal)+';\nconst FIELD_GZIP64_ = '+json.dumps(base64.b64encode(gzip.compress(field.encode(),mtime=0)).decode())+';\nfunction fieldHtml_(){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(FIELD_GZIP64_),"application/gzip")).getDataAsString();}\n'
 (out/'Code.gs').write_text(compiled)
 (out/'appsscript.json').write_text(json.dumps({'timeZone':'America/New_York','runtimeVersion':'V8','exceptionLogging':'STACKDRIVER','webapp':{'executeAs':'USER_ACCESSING','access':'MYSELF'}},indent=2)+'\n')
 print('Built Code.gs:',len(compiled),'bytes; field app and portal bundled.')

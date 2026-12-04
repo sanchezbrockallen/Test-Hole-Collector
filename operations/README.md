@@ -2,62 +2,35 @@
 
 A connected front end for the existing **SafeScan Quotes, Invoices & Cash Flow** workbook. Google Sheets remains the financial record; Google Drive holds receipts, project JSON backups, quote/invoice documents and PDFs. The existing Test Hole Collector remains unchanged.
 
-## Status
+## Company login and crew access
 
-Implementation and local backend tests are complete. **This app has not been installed, authorized, or deployed in Google Apps Script yet.** There is no live Operations URL until the owner performs the deployment below. Hosted Google service writes, generated documents and the mobile UI have not been tested in a signed-in deployment. The existing 811 and quarterly ChatGPT automations are separate and remain active.
+Crew use individual Google Workspace accounts at @safescanutilities.com. Only the configured owner is enabled initially. Domain membership alone does not grant access. In Operations → Team & assignments, the owner adds each employee, chooses Field crew or Office, and enables the account. Office access includes financial data; only the owner can manage accounts. Old ALLOWED_EMAILS properties no longer grant access.
 
-## One-time installation (desktop recommended)
+Field crew receive a separate Field projects page. Jobs appear only after office assignment. Each request checks the verified Google session, active account role, and job assignment. The field API returns project number, client name, site address, service date, job type and field scope; it excludes pricing, invoice references, balances, client IDs and internal office notes. Field logins cannot call Operations, invoicing, receipts, user management or assignment APIs. Disabled accounts and removed assignments are rejected on subsequent requests. Previously downloaded files cannot be recalled.
 
-1. Open the financial workbook while signed in to the account that owns it. Choose **Extensions → Apps Script**. If a script already exists, preserve it; use a new standalone Apps Script project instead, or review naming conflicts before adding this code.
-2. Replace the empty `Code.gs` with the complete contents of this folder's **Code.gs**. The installer page has a Copy app code button. This single file contains the portal, reporting app and server code; do not paste the files in `src/` separately.
-3. In Project Settings, choose the **America/New_York** time zone. Name the project **SafeScan Operations**.
-4. Select **setupSafeScan** in the function dropdown and click **Run**. Review and authorize Google's requested Sheets, Drive, Docs and account-email access. Run only in your own project with your own account. Setup creates a private **SafeScan Operations** Drive folder and adds **App Jobs**, **App District Links** and **App Activity** tabs. It preserves the existing financial and 811 records. It creates no Gmail permissions or extra scheduled triggers.
-5. Choose **Deploy → New deployment → Web app**. Set **Execute as: User accessing the web app** and **Who has access: Only myself** for the first trial. Click **Deploy**, authorize when prompted, and copy the URL ending in `/exec`.
-6. Open the web app link. Confirm the customer list and existing jobs match the sheet. Create a clearly labeled test job with a custom $1 line, generate a quote PDF, save a field report, and upload a test receipt before using it for live work. These are real writes: use a copy of the workbook for testing if you prefer; change `DEFAULT_SHEET_ID_` before running setup against that copy.
+Do not share the financial workbook, script project or Operations Drive folder with crew. Review and remove any old direct financial-file sharing separately. Owner/office users manage billing in Operations. Crew only save field drafts and submit PDFs for office review. Multiple PDFs are recorded in App Reports with job, type, test-hole ID, field-data version, submitter and time. Submission does not mark work complete, issue invoices or email anyone.
 
-If Google presents any account restriction or sign-in warning you are unsure about, stop there and share the message. Do not make the web app anonymous or change execution to the owner as a workaround.
+## Update and deploy
 
-## Add your brother after the owner trial
+1. Copy the generated Code.gs into the existing SafeScan Apps Script project and save.
+2. Run setupSafeScan as the owner. It creates App Users, App Assignments and App Reports alongside existing supporting tabs; existing records are preserved.
+3. Update the web-app deployment: Execute as **Me (the owner)**; Who has access: **Anyone within safescanutilities.com**. Use a new version of the existing deployment so its URL remains stable. Never select anonymous access.
+4. Verify the owner opens Operations, then add a real crew account and assign a job under Team & assignments.
+5. Crew open the same deployment URL with ?view=field-jobs. They see the separate field interface. Sign in with the assigned company Google account. Google must expose a verified active-user email; blank identities are denied. This same-domain deployment must be tested with an actual crew login before rollout.
+6. Verify the crew sees only the assigned job and cannot open Operations or another job. Submit one report and verify its PDF in the office job's Submitted deliverables section before live use.
 
-Ask for his exact Google account email. Share the workbook and the Operations folder with that email as Editor. In Apps Script **Project Settings → Script properties**, add `ALLOWED_EMAILS` with that email (comma-separated for more people). Update the deployment access to signed-in Google users while retaining **execute as User accessing the web app**. He signs in and authorizes his own access. The app also enforces the owner/email allowlist server-side, and Google enforces the underlying file permissions. No public-link file sharing is created.
+The checked-in manifest remains owner-only until the owner deliberately configures the deployment. The owner-authorized backend accesses Sheets and Drive without giving crew direct file permissions. Keep confidential office discussion in Internal notes; field Scope is intentionally sent to the assigned crew.
 
 ## Daily workflow
 
-- **New job / quote:** choose or add the customer in the same form, add services and quantities, review minimums and optional overrides, and save. Customer/job numbers are assigned automatically. Existing Items formulas calculate totals.
-- **Job:** record customer approval, open the linked field report, and record actual service completion. Generate quote/invoice PDFs in Drive. Invoice generation is a draft until **Record invoice issued** is used; enter the issue/due dates only after actual issuance. No emails are sent by the app.
-- **Field report:** the original test-hole and project-report editors are bundled. The linked job fills customer, project, address and scope. Tap **Save report to Drive** after edits. PDF export also attempts to save the project and PDF; failed cloud writes are explicitly reported while local PDF export remains available. Reload uses the latest cloud report. A saved device draft can be recovered explicitly. Concurrent cloud edits produce a version conflict instead of silently overwriting.
-- **811 tickets:** existing intake automation creates pending visits. Open each visit's field report, add photos, and use **Complete visit** for the actual date, technician, rate and billable decision. A return locate gets a separate pending visit. Saving a report does not mark work completed.
-- **Receipts:** take a photo or choose a JPG, PNG or PDF up to 8 MB. Enter/check vendor, date, amount, category, job and paid status. The file goes to Drive and the expense goes into the existing Expenses tab. Automatic OCR is not included in this version.
-- **Quarterly billing:** review quarter-close draft lines, then select **Create invoice drafts**. The app reconciles visits and existing Items to hold overlaps. It creates priced job batches of up to ten lines to match the current workbook's document layout. Review each invoice PDF before issuing it. Issuance writes the actual invoice reference back to the included visits. Existing historical district draft batches require reconciliation before conversion; no charges are added automatically for uncertain overlaps.
-- **Payments:** record receipts against issued invoices; the existing workbook formulas update balances and cash flow.
+Office: create the job and pricing → Team & assignments → assign an enabled employee. The job appears when the employee refreshes Field projects. Owner and office users can assign multiple crew to a job; concurrent field-data saves use version checks.
 
-## Data and access
+Crew: Projects → Open project → enter field data/photos → Save field draft → Submit to office. Submit exports the currently selected test hole, or the project report when that tab is active. Submit each test hole separately; filenames identify the hole. PDF export also submits the selected report to the office. A clear warning identifies a cloud failure; a locally generated PDF alone is not proof of submission. Device drafts are separated by Google account and job.
 
-All business data is loaded at runtime from the authorized workbook; no customer or financial snapshots are shipped in source. Apps Script uses the signed-in Google user's identity and permissions. Every public server method rechecks authorization. No Google tokens or passwords are embedded. Mutations use a script lock and operation IDs; uncertain partial operations are held for review rather than blindly replayed. The app preserves formula columns and stays inside the workbook's existing row limits, failing clearly when templates must be extended.
+Office: open job → Submitted deliverables → review PDFs → record actual work completion → create/review invoice. Existing invoice issuance and payment functions remain office-only. Sending an email with invoice/report attachments is not implemented.
 
-The file folder is initially private. Files inherit its permissions. Shared-user access and real iPhone behavior must be verified after deployment. The Apps Script interface uses a Google-hosted web-app URL; the existing GitHub Pages app remains available separately and retains its current local data. Previously stored browser reports are not migrated automatically: export a `.thproject.json` backup and import it into the corresponding linked report only after confirming the job number.
+811 visits use the same assignments and report submission path. Field submission does not confirm a billable completed visit. Office retains completion and billing decisions.
 
-## Build and checks
+## Development
 
-From the repository root:
-
-```
-python operations/build.py
-node operations/operations.test.js
-node tests/project-report.test.js
-node tests/project-site-map.test.js
-node tests/report.test.js
-node tests/map-geometry.test.js
-```
-
-`Code.gs` is generated from `src/Server.js`, `src/Portal.html`, `src/FieldBridge.js` and the existing report app. Rebuild after changing either app. Generated source includes branding and application code only.
-
-The `appsscript.json` file is an optional manifest with V8, New York time and an initial owner-only web app declaration. Standard setup through the Google deployment UI works without pasting it.
-
-## Map and field-workspace update (December 2026)
-
-The standalone app links to **Operations jobs**. The connected app has a **Field reports** tab with all Jobs and 811 visits, search and Refresh. Open a job to prefill its field report; use **All field jobs** to return. Reports still require **Save report to Drive** before switching. Local standalone projects remain separate until manually transferred.
-
-Satellite requests now use 3200 × 2400 pixels. Older generated aerial URLs upgrade at display/export without changing their geographic bounds. Uploaded low-resolution images retain their original detail. PDF pages use original aerial layers at the report aspect ratio rather than a phone viewport screenshot, with lossless 300-DPI output and aspect-preserving photo/logo rendering.
-
-To update an existing deployment: copy the latest generated Code.gs into the existing project and save, then **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Keep the existing account/access settings. The deployment URL stays the same; no setup or new deployment is required.
+Source is in src/Server.js, src/Portal.html, src/FieldPortal.html and src/FieldBridge.js. python operations/build.py rebuilds Code.gs with the field editor and branding. node operations/operations.test.js checks role boundaries, assigned jobs, submission versions, invoice protection and existing financial behavior. node operations/bundle.test.js checks script transport and syntax. Google authorization and a second-account deployment test are still required.

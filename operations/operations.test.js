@@ -42,13 +42,50 @@ assert.throws(()=>ctx.fieldJob_('VISIT:NONEXISTENT'),/missing/);
 console.log('Passed: authorization, validation, idempotency, formula preservation, invoice/payment mapping, visit eligibility, report conflicts, receipt files, district draft conversion and invoice-to-visit reconciliation.');
 
 // The field landing page uses the live Jobs table, including jobs just created above.
-ctx.PORTAL_HTML_="let page='home';";
+ctx.PORTAL_HTML_="let page='home';";ctx.FIELD_PORTAL_HTML_="FIELD ONLY";
 ctx.HtmlService={createHtmlOutput:html=>({html,setTitle(){return this},addMetaTag(){return this}})};
-assert.equal(ctx.doGet({parameter:{view:'field'}}).html,"let page='field';");
+assert.equal(ctx.doGet({parameter:{view:'field'}}).html,"FIELD ONLY");
 assert.equal(ctx.doGet({parameter:{}}).html,"let page='home';");
 for(const name of ['Quarterly Billing','District Billing'])sheets[name]=new Sheet(name);
 assert.ok(ctx.getOperations().Jobs.some(r=>r.v[0]===job.id));
 assert.throws(()=>ctx.doGet({parameter:{view:'field',job:'MISSING'}}),/missing/);
 console.log('Passed: authorized field landing route and live availability of newly created Operations jobs.');
 
-assert.equal(ctx.doGet({parameter:{view:'field-jobs'}}).html,"let page='field';");
+assert.equal(ctx.doGet({parameter:{view:'field-jobs'}}).html,"FIELD ONLY");
+
+// Field accounts cannot call office RPCs or retrieve full job rows.
+const ownerEmail=email;const crew='crew@safescanutilities.com';
+ctx.saveAppUser('ADD_CREW_USER_001',{email:crew,name:'Crew',role:'field',enabled:'Yes'});
+ctx.assignFieldJob('ASSIGN_CREW_001',{jobId:'EXISTING',email:crew});
+email=crew;
+assert.throws(()=>ctx.getOperations(),/Office access/);
+assert.throws(()=>ctx.createCustomer('FORBIDDEN_CREATE_001',{name:'Forbidden'}),/Office access/);
+assert.throws(()=>ctx.makeDocument('FORBIDDEN_INVOICE_001',{jobId:'EXISTING',kind:'invoice'}),/Office access/);
+assert.throws(()=>ctx.saveAppUser('ESCALATE_ROLE_001',{email:crew,role:'office',enabled:'Yes'}),/Owner access/);
+assert.throws(()=>ctx.assignFieldJob('SELF_ASSIGN_001',{jobId:job.id,email:crew}),/Office access/);
+assert.throws(()=>ctx.getFieldContext(job.id),/not assigned/);
+assert.throws(()=>ctx.saveFieldReport('CROSS_JOB_SAVE_001',{jobId:job.id,version:0}),/not assigned/);
+assert.equal(ctx.doGet({parameter:{}}).html,'FIELD ONLY');
+assert.equal(ctx.getFieldProjects().projects.length,1);
+assert.equal(ctx.getFieldProjects().projects[0].id,'EXISTING');
+sheets['App Jobs'].put(3,3,'');
+const context=ctx.getFieldContext('EXISTING');
+assert.equal(context.job[14],'');assert.equal(context.job[11],'');assert.equal(context.job[13],'');assert.equal(context.job[21],'');
+assert.equal(context.job[0],'EXISTING');
+assert.equal('Jobs' in ctx.getFieldProjects(),false);
+// Two PDFs remain separately available to the office, with submitter/version recorded.
+const pdf={name:'TH-1.pdf',mime:'application/pdf',base64:Buffer.from('%PDF-1.4\n').toString('base64')};
+const originalInvoiceDate=sheets.Jobs.cell(7,8);
+ctx.saveReportPdf('SUBMIT_HOLE_ONE_001',{jobId:'EXISTING',version:2,reportType:'Test hole',holeId:'TH-1',file:pdf});
+ctx.saveReportPdf('SUBMIT_HOLE_TWO_001',{jobId:'EXISTING',version:2,reportType:'Test hole',holeId:'TH-2',file:{...pdf,name:'TH-2.pdf'}});
+assert.equal(sheets['App Reports'].cell(2,5),'TH-1');assert.equal(sheets['App Reports'].cell(3,5),'TH-2');assert.equal(sheets['App Reports'].cell(2,8),crew);
+assert.equal(sheets.Jobs.cell(7,8),originalInvoiceDate);
+assert.throws(()=>ctx.saveReportPdf('STALE_SUBMIT_001',{jobId:'EXISTING',version:1,file:pdf}),/latest report/);
+email=ownerEmail;ctx.assignFieldJob('REMOVE_CREW_001',{jobId:'EXISTING',email:crew,remove:true});
+email=crew;assert.equal(ctx.getFieldProjects().projects.length,0);assert.throws(()=>ctx.getFieldContext('EXISTING'),/not assigned/);
+email=ownerEmail;ctx.saveAppUser('DISABLE_CREW_001',{email:crew,name:'Crew',role:'field',enabled:'No'});
+email=crew;assert.throws(()=>ctx.getFieldProjects(),/not authorized/);
+email='';assert.throws(()=>ctx.getFieldProjects(),/verified identity/);
+email='crew@safescanutilities.com.evil.test';assert.throws(()=>ctx.getFieldProjects(),/not authorized/);
+email=ownerEmail;
+console.log('Passed: field/office separation, denied financial RPCs, role escalation, assigned-job filtering, sanitized context, multi-hole submissions, stale versions, revocation and verified identity.');
