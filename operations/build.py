@@ -35,6 +35,9 @@ def intact_script(m):
     payload=base64.b64encode(m.group(1).replace('<\\/script','</script').encode()).decode()
     return '<script>(function(){var s=document.createElement("script");s.textContent=new TextDecoder().decode(Uint8Array.from(atob('+json.dumps(payload)+'),function(c){return c.charCodeAt(0);}));document.body.appendChild(s);}());</script>'
 field=re.sub(r'<script>\n([\s\S]*?)</script>',intact_script,field)
+# Preserve portal scripts through HtmlService rewriting too.
+portal=re.sub(r'<script>\s*([\s\S]*?)</script>',intact_script,portal)
+field_portal=re.sub(r'<script>\s*([\s\S]*?)</script>',intact_script,field_portal)
 field=field.replace('</body>','<script>window.safeScanCloudJobId=__CLOUD_JOB_JSON__;</script></body>')
 # Job identity must be set before the encoded bridge runs.
 identity='<script>window.safeScanCloudJobId=__CLOUD_JOB_JSON__;</script>'
