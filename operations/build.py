@@ -8,7 +8,8 @@ logo=Image.open(root/'assets/safescan-logo.png').convert('RGBA');logo=logo.crop(
 logo.quantize(colors=128).save(out/'brand-logo.png',optimize=True)
 logo64=base64.b64encode((out/'brand-logo.png').read_bytes()).decode()
 logo_url='data:image/png;base64,'+logo64
-portal=(out/'src/Portal.html').read_text().replace('__LOGO__',logo_url)
+operations_icon='data:image/png;base64,'+base64.b64encode((out/'operations-icon.png').read_bytes()).decode()
+portal=(out/'src/Portal.html').read_text().replace('__LOGO__',operations_icon)
 field_portal=(out/'src/FieldPortal.html').read_text().replace('__LOGO__',logo_url)
 field=(root/'index.html').read_text()
 field=re.sub(r'\s*<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>','',field)
