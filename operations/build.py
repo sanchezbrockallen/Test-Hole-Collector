@@ -1,6 +1,6 @@
 """Package the existing field app and Operations portal into one deployable Code.gs."""
 from pathlib import Path
-import re,json,base64
+import re,json,base64,gzip
 from PIL import Image
 root=Path(__file__).resolve().parent.parent
 out=root/'operations'
@@ -27,10 +27,20 @@ def js(m):
  content=content.replace('assets/safescan-logo.png',logo_url)
  return '<script>\n'+content.replace('</script','<\\/script')+'\n</script>'
 field=re.sub(r'<script src="([^"]+)"></script>',js,field)
-field=field.replace('</body>','<script>\n'+(out/'src/FieldBridge.js').read_text().replace('</script','<\\/script')+'\n</script></body>')
+field=field.replace('</body>','<script>\n'+(out/'src/FieldBridge.js').read_text().replace('__CLOUD_JOB_JSON__','window.safeScanCloudJobId').replace('</script','<\\/script')+'\n</script></body>')
+# HtmlService rewrites inline JavaScript and can corrupt the reporting editor's modern syntax.
+# Transfer the exact source as base64; a small ES5 loader installs each script in original order.
+def intact_script(m):
+    payload=base64.b64encode(m.group(1).replace('<\\/script','</script').encode()).decode()
+    return '<script>(function(){var s=document.createElement("script");s.textContent=new TextDecoder().decode(Uint8Array.from(atob('+json.dumps(payload)+'),function(c){return c.charCodeAt(0);}));document.body.appendChild(s);}());</script>'
+field=re.sub(r'<script>\n([\s\S]*?)</script>',intact_script,field)
+field=field.replace('</body>','<script>window.safeScanCloudJobId=__CLOUD_JOB_JSON__;</script></body>')
+# Job identity must be set before the encoded bridge runs.
+identity='<script>window.safeScanCloudJobId=__CLOUD_JOB_JSON__;</script>'
+field=field.replace(identity,'').replace('<body>','<body>'+identity)
 # One file to paste into a container-bound Apps Script project. The bundle contains code/branding only.
 server=(out/'src/Server.js').read_text()
-compiled=server+'\nconst BRAND_LOGO_BASE64_ = '+json.dumps(logo64)+';\nconst PORTAL_HTML_ = '+json.dumps(portal)+';\nconst FIELD_HTML_ = '+json.dumps(field)+';\n'
+compiled=server+'\nconst BRAND_LOGO_BASE64_ = '+json.dumps(logo64)+';\nconst PORTAL_HTML_ = '+json.dumps(portal)+';\nconst FIELD_GZIP64_ = '+json.dumps(base64.b64encode(gzip.compress(field.encode(),mtime=0)).decode())+';\nfunction fieldHtml_(){return Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(FIELD_GZIP64_))).getDataAsString();}\n'
 (out/'Code.gs').write_text(compiled)
 (out/'appsscript.json').write_text(json.dumps({'timeZone':'America/New_York','runtimeVersion':'V8','exceptionLogging':'STACKDRIVER','webapp':{'executeAs':'USER_ACCESSING','access':'MYSELF'}},indent=2)+'\n')
 print('Built Code.gs:',len(compiled),'bytes; field app and portal bundled.')

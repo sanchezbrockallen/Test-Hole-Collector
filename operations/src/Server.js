@@ -57,7 +57,7 @@ function op_(key,action,fn){
   catch(e){log.getRange(row,4).setValue('Needs review');throw new Error(e.message+' Check records before repeating this save.');}
  }finally{lock.releaseLock();}
 }
-function doGet(e){user_();const params=(e&&e.parameter)||{};let html;if(params.view==='field'){fieldJob_(params.job);html=FIELD_HTML_.replace('__CLOUD_JOB_JSON__',JSON.stringify(String(params.job)).replace(/</g,'\\u003c'));}else html=PORTAL_HTML_;return HtmlService.createHtmlOutput(html).setTitle('SafeScan Operations').addMetaTag('viewport','width=device-width, initial-scale=1');}
+function doGet(e){user_();const params=(e&&e.parameter)||{};let html;if(params.view==='field'){fieldJob_(params.job);html=fieldHtml_().replace('__CLOUD_JOB_JSON__',JSON.stringify(String(params.job)).replace(/</g,'\\u003c'));}else html=PORTAL_HTML_;return HtmlService.createHtmlOutput(html).setTitle('SafeScan Operations').addMetaTag('viewport','width=device-width, initial-scale=1');}
 function getOperations(){
  const email=user_();const names=['Clients','Jobs','Items','Rates','Payments','Expenses'];const data={email,url:ScriptApp.getService().getUrl(),sheetUrl:db_().getUrl(),folderUrl:folder_().getUrl()};
  for(const name of names)data[name]=rows_(name,7,name==='Rates'?12:26,name==='Rates'?100:1000).filter(r=>r.v.slice(0,name==='Expenses'?11:name==='Payments'?7:4).some(v=>v!==''));
